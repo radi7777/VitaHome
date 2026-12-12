@@ -20,6 +20,8 @@ sensors, controlled by touch or buttons.
 - Gauges with colour ranges for sensors such as solar power and consumption
 - Enter login details on the on-screen keyboard or in a browser on your phone/PC
 - Optional confirmation before switching, per tile
+- On battery, puts the Vita into standby after a set time without input (default
+  5 minutes, can be turned off); it stays awake while charging
 - English and German; device names come from Home Assistant
 
 ## Requirements

@@ -82,6 +82,14 @@ int main(int argc, char **argv)
     ui_key(K_MENU); frames(.1); { Config c; check("Sprache gespeichert", !config_load(cfg, &c) && c.lang == LANG_EN && !strcmp(c.token, "test")); }
     menu_open(); frames(.1); row(3); check("Automatisch = Deutsch", lang_de()); ui_key(K_MENU); frames(.2);
 
+    puts("-- Standby");
+    { Config c; check("Vorgabe 5 Minuten", menu_standby() == 5);
+      menu_open(); frames(.1); row(4); shot("standby");
+      check("10 Minuten gespeichert", menu_standby() == 10 && !config_load(cfg, &c) && c.standby == 10);
+      row(4); row(4); row(4); shot("standby-nie"); check("Nie gespeichert", !menu_standby() && !config_load(cfg, &c) && !c.standby && !strcmp(c.token, "test"));
+      row(4); row(4); row(4); check("wieder 5", menu_standby() == 5);
+      row(0); row(2); check("kein Standby bei offener Webseite", !menu_standby()); ui_key(K_MENU); frames(.2); }
+
     puts("-- Dashboards bearbeiten");
     before = dash.n;
     tap(920, 43); frames(.1); check("Zahnrad oeffnet Einstellungen", menu_active());

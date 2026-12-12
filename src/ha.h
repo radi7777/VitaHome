@@ -33,7 +33,7 @@ typedef struct {
 typedef struct { char id[96], name[48], area[32], dclass[20]; } CatItem;
 enum { CAT_NONE, CAT_LOADING, CAT_READY, CAT_FAILED };
 
-typedef struct { char host[160]; char token[512]; int poll, lang; } Config;
+typedef struct { char host[160]; char token[512]; int poll, lang, standby; /* Minuten, 0 = nie */ } Config;
 
 double mono_now(void);
 
@@ -45,6 +45,7 @@ void ha_stop(void);
 void ha_configure(const Config *c);                /* auch im laufenden Betrieb */
 void ha_set_entities(char (*ids)[96], int n);      /* alle Geraete aller Seiten */
 void ha_set_visible(const int *idx, int n);        /* diese werden im Takt abgefragt */
+void ha_set_idle(int on);                          /* 1 = seltener abfragen, 0 = sofort wieder im Takt */
 void ha_snapshot(Model *m);
 
 /* service: "light/turn_on". extra: weitere JSON-Felder oder NULL. 0 = angenommen. */

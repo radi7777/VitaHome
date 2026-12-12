@@ -116,6 +116,7 @@ static const struct { const char *de, *en; } tab[] = {
     { "Reihenfolge ändern: rechts am Griff ziehen oder Zeile lange drücken.",
       "To reorder: drag the handle on the right, or press and hold a row." },
     { "%d Geräte gelesen", "%d devices read" },
+    { "Standby im Akkubetrieb", "Standby on battery" }, { "nach %d min", "after %d min" }, { "Nie", "Never" },
     /* Webseite */
     { "Code auf der Vita", "Code shown on the Vita" }, { "Zugriffstoken", "Access token" },
     { "In Home Assistant: Profil &rarr; Sicherheit &rarr; Langlebige Zugriffstoken",

@@ -25,6 +25,8 @@ void ui_say(const char *s, unsigned color);
 void menu_init(const char *config_path, const char *dash_path);
 void menu_open(void);
 int  menu_active(void);
+int  menu_typing(void);                   /* Bildschirmtastatur ist offen */
+int  menu_standby(void);                  /* Minuten bis zum Standby, 0 = gerade nicht */
 void menu_draw(const Model *m);
 void menu_pointer(int x, int y, int down);
 void menu_key(int key);

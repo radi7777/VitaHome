@@ -18,7 +18,10 @@
 #define CONFIG_DIR  "ux0:data/VitaHome"
 #define CONFIG_PATH CONFIG_DIR "/config.txt"
 #define DASH_PATH   CONFIG_DIR "/dashboards.txt"
-#define DIM_AFTER   120.0      /* Sekunden bis zum Abdunkeln (schont das OLED) */
+/* Bedient wird immer mit 60 Bildern. Erst im Leerlauf wird gespart (Sekunden): */
+#define IDLE_AFTER  8.0        /* ein Bild pro Sekunde, kleiner Takt, seltener abfragen */
+#define DIM_AFTER   30.0       /* abdunkeln, am Strom erst nach DIM_AFTER_AC */
+#define DIM_AFTER_AC 120.0
 
 int _newlib_heap_size_user = 64 * 1024 * 1024;
 
@@ -106,11 +109,34 @@ static void touch(int *active)
     ui_pointer(x, y, t.reportNum > 0);
 }
 
+/* Auf volle Leistung wird umgeschaltet, bevor das erste Bild entsteht. */
+static void set_idle(int on, int battery)
+{
+    static int cur = -1, polls;
+    if (on != cur) {
+        scePowerSetArmClockFrequency(on ? 111 : 333);
+        cur = on;
+    }
+    if (polls != (on && battery)) ha_set_idle(polls = on && battery);
+}
+
+/* Weckt nach dem Standby: die Uhr ist gesprungen. */
+static int woke_up(void)
+{
+    static SceRtcTick last;
+    SceRtcTick t;
+    int r;
+    if (sceRtcGetCurrentTick(&t) < 0) return 0;
+    r = last.tick && t.tick - last.tick > 3000000ULL;
+    last = t;
+    return r;
+}
+
 int main(void)
 {
     static Model m;
     SysInfo s;
-    double last_input, last_info = -10;
+    double last_input, last_awake, last_info = -10, last_draw = 0;
 
     sceIoMkdir("ux0:data", 0777);
     sceIoMkdir(CONFIG_DIR, 0777);
@@ -127,20 +153,35 @@ int main(void)
     ui_reload();
     ha_snapshot(&m);
     if (!dash.n) menu_open();        /* erster Start */
-    last_input = mono_now();
+    last_input = last_awake = mono_now();
 
     for (;;) {                       /* beendet wird ueber die PS-Taste */
         double now = mono_now();
-        int active = 0;
+        int active = woke_up(), idle;
 
         if (now - last_info > 2) { sysinfo(&s); last_info = now; }
         buttons(now, &active);
         touch(&active);
-        if (active) last_input = now;
+        if (active || menu_typing()) last_input = now;
+
+        /* Standby nur im Akkubetrieb; nach dem Abstecken beginnt die Zeit neu. */
+        if (last_input == now || s.charging || !menu_standby()) last_awake = now;
+        else if (now - last_awake > menu_standby() * 60) {
+            last_awake = now;
+            scePowerRequestSuspend();
+        }
+
+        idle = now - last_input > IDLE_AFTER;
+        set_idle(idle, !s.charging);
+        if (idle && now - last_draw < 1) {     /* das letzte Bild bleibt stehen */
+            sceKernelDelayThread(16000);
+            continue;
+        }
+        last_draw = now;
 
         ha_snapshot(&m);
         ui_draw(&m, &s);
-        if (now - last_input > DIM_AFTER)
+        if (now - last_input > (s.charging ? DIM_AFTER_AC : DIM_AFTER))
             gfx_fill(0, 0, SCREEN_W, SCREEN_H, RGBA(0, 0, 0, 170));
         gfx_end();
 

@@ -55,6 +55,7 @@ int config_load(const char *path, Config *c)
 
     memset(c, 0, sizeof(*c));
     c->poll = 3;
+    c->standby = 5;
     if (!f) return -1;
     while (fgets(line, sizeof(line), f)) {
         char *k = trim(line), *v = strchr(k, '=');
@@ -65,6 +66,7 @@ int config_load(const char *path, Config *c)
         if (!strcmp(k, "host")) copy_text(c->host, sizeof(c->host), v);
         else if (!strcmp(k, "token")) copy_text(c->token, sizeof(c->token), v);
         else if (!strcmp(k, "poll")) c->poll = atoi(v);
+        else if (!strcmp(k, "standby")) c->standby = atoi(v);
         else if (!strcmp(k, "lang")) {
             for (int i = 0; i < LANG_COUNT; i++) if (!strcmp(v, lang_code[i])) c->lang = i;
         }
@@ -72,6 +74,8 @@ int config_load(const char *path, Config *c)
     fclose(f);
     if (c->poll < 1) c->poll = 1;
     if (c->poll > 60) c->poll = 60;
+    if (c->standby < 0) c->standby = 0;
+    if (c->standby > 240) c->standby = 240;
     return 0;
 }
 
@@ -80,8 +84,8 @@ int config_save(const char *path, const Config *c)
     FILE *f = fopen(path, "w");
     int bad;
     if (!f) return -1;
-    fprintf(f, "# VitaHome\nhost = %s\ntoken = %s\npoll = %d\nlang = %s\n",
-            c->host, c->token, c->poll, lang_code[c->lang]);
+    fprintf(f, "# VitaHome\nhost = %s\ntoken = %s\npoll = %d\nlang = %s\nstandby = %d\n",
+            c->host, c->token, c->poll, lang_code[c->lang], c->standby);
     bad = ferror(f);
     return fclose(f) || bad ? -1 : 0;
 }
@@ -293,6 +297,11 @@ static void fetch_catalog(char *resp)
     pthread_mutex_unlock(&lock);
 }
 
+/* Im Leerlauf darf das WLAN laenger schlafen. */
+#define POLL_IDLE 15
+#define ALL_IDLE  120
+static int idle;
+
 static void *worker(void *arg)
 {
     char *resp = malloc(MAX_RESP);
@@ -354,8 +363,8 @@ static void *worker(void *arg)
             fetch_catalog(resp);
         } else {
             all = mono_now() >= next_all;
-            if (!refresh(resp, all) && all) next_all = mono_now() + ALL_EVERY;
-            next = mono_now() + (mono_now() < fast ? 1 : cfg.poll);
+            if (!refresh(resp, all) && all) next_all = mono_now() + (idle ? ALL_IDLE : ALL_EVERY);
+            next = mono_now() + (mono_now() < fast ? 1 : idle && cfg.poll < POLL_IDLE ? POLL_IDLE : cfg.poll);
         }
     }
     free(resp);
@@ -425,6 +434,14 @@ void ha_set_entities(char (*ids)[96], int n)
     pthread_cond_signal(&wake);
     pthread_mutex_unlock(&lock);
     free(e);
+}
+
+void ha_set_idle(int on)
+{
+    pthread_mutex_lock(&lock);
+    if (idle && !on) { want_now = 2; pthread_cond_signal(&wake); }
+    idle = on;
+    pthread_mutex_unlock(&lock);
 }
 
 void ha_set_visible(const int *idx, int n)

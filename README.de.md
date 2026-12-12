@@ -20,6 +20,8 @@ und Messwerte, bedienbar per Touch oder Tasten.
 - Zugangsdaten per Bildschirmtastatur oder am Handy/PC im Browser eingeben
 - Gauges mit Farbbereichen für Messwerte, z. B. Solar und Verbrauch
 - Reihenfolge der Dashboards per Ziehen ändern
+- Schickt die Vita im Akkubetrieb nach einstellbarer Zeit ohne Bedienung in den
+  Standby (Vorgabe 5 Minuten, abschaltbar); am Strom bleibt sie wach
 - Deutsch und Englisch, Gerätenamen kommen aus Home Assistant
 - Nachfrage vor dem Schalten, pro Kachel einstellbar
 

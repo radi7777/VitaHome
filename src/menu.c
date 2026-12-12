@@ -61,6 +61,13 @@ void menu_init(const char *c, const char *d)
 }
 
 int menu_active(void) { return active_; }
+int menu_typing(void) { return asking != ASK_NONE; }
+
+/* Waehrend am Handy das Token eingegeben wird, muss die Webseite erreichbar bleiben. */
+int menu_standby(void)
+{
+    return active_ && st[depth - 1].scr == M_WEB ? 0 : cfg.standby;
+}
 
 static void enter(int scr)
 {
@@ -320,6 +327,19 @@ static void lang_row(void)
     save_config();
 }
 
+static void standby_row(void)
+{
+    static const int step[] = { 1, 2, 5, 10, 15, 30, 0 };
+    size_t i = 0;
+    char b[32];
+    if (cfg.standby) snprintf(b, sizeof(b), T("nach %d min"), cfg.standby);
+    else copy_text(b, sizeof(b), T("Nie"));
+    if (!row(IC_POWER, T("Standby im Akkubetrieb"), b)) return;
+    while (step[i] && step[i] <= cfg.standby) i++;
+    cfg.standby = cfg.standby ? step[i] : step[0];
+    save_config();
+}
+
 /* ------------------------------------------------------------ Bildschirme */
 
 static void create_all(void)
@@ -350,9 +370,10 @@ static void scr_main(void)
     if (row(IC_HELP_CIRCLE_OUTLINE, T("Geräte neu einlesen"),
             ha_catalog_state() == CAT_LOADING ? T("Läuft …") : NULL)) { ha_catalog_request(); want_cat = 2; return; }
     lang_row();
+    standby_row();
     note(T("Wischen oder L / R: Dashboard wechseln     START: Einstellungen     X: schalten"));
     note(T("Rollos und Heizung mit Tasten: Dreieck auf/wärmer, Quadrat zu/kälter"));
-    note("VitaHome 1.2.1");
+    note("VitaHome 1.3");
 }
 
 static void scr_conn(void)
