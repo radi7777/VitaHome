@@ -6,6 +6,7 @@
 #include "dash.h"
 #include "draw.h"
 #include "ui.h"
+#include "lang.h"
 #include "util.h"
 
 #define TOP      134
@@ -104,7 +105,7 @@ static void layout_page(int pi)
                 Head *h = &heads[nheads++];
                 h->scr = (short)nscr;
                 h->x = (short)(x0 + (gcol[g] - s * per) * (cw + COLGAP));
-                h->s = p->g[g].title;
+                h->s = dash_group_title(&p->g[g]);
             }
             for (int k = 0; k < p->g[g].n; k++) {
                 int c = at[g][k].col - s * per, sz = p->g[g].t[k].size;
@@ -273,8 +274,17 @@ static const Tile *active_scene(int page)
 static const char *tile_name(const Tile *t)
 {
     const Entity *e = ent(t);
+    static const char all[] = "Alle aus";
+    static char b[48];
+    const char *room = "";
+    if (!strcmp(t->id, ID_ALLOFF) && (!t->name[0] || lang_same(t->name, all))) return T("Alle aus");
     if (t->name[0]) return t->name;
-    return e && e->name[0] ? e->name : t->id;
+    if (!e || !e->name[0]) return t->id;
+    for (int i = 0; i < dash.n; i++)
+        if ((const char *)t >= (const char *)&dash.p[i] && (const char *)t < (const char *)&dash.p[i + 1])
+            room = dash.p[i].title;
+    dash_short_name(b, sizeof(b), e->name, room);
+    return b;
 }
 
 static void update_pending(void)
@@ -290,7 +300,7 @@ static void update_pending(void)
             } else if (t > pend[e].until) {
                 char b[128];
                 pend[e].active = 0;
-                snprintf(b, sizeof(b), "%s hat nicht reagiert", tile_name(x));
+                snprintf(b, sizeof(b), T("%s hat nicht reagiert"), tile_name(x));
                 ui_say(b, RED);
             }
         }
@@ -314,7 +324,7 @@ static void update_pending(void)
 static int send_cmd(const char *service, const int *e, int n, int want, double from, double until, int slow)
 {
     double t = mono_now();
-    if (ha_call(service, e, n, NULL)) { ui_say("Zu viele Befehle auf einmal", RED); return -1; }
+    if (ha_call(service, e, n, NULL)) { ui_say(T("Zu viele Befehle auf einmal"), RED); return -1; }
     for (int i = 0; i < n; i++) {
         pend[e[i]].active = 1;
         pend[e[i]].want = want;
@@ -329,11 +339,11 @@ static int ready(const Tile *t)
 {
     char b[96];
     if (cur.conn != CONN_OK) {       /* nichts vormerken, was spaeter ueberrascht */
-        ui_say("Keine Verbindung – nicht geschaltet", RED);
+        ui_say(T("Keine Verbindung – nicht geschaltet"), RED);
         return 0;
     }
     if (available(t)) return 1;
-    snprintf(b, sizeof(b), t->ent >= 0 ? "%s ist gerade offline" : "%s ist noch nicht eingerichtet",
+    snprintf(b, sizeof(b), t->ent >= 0 ? T("%s ist gerade offline") : T("%s ist noch nicht eingerichtet"),
              tile_name(t));
     ui_say(b, AMBER);
     return 0;
@@ -357,7 +367,7 @@ static void adjust(const Tile *t, int dir)
         const Entity *c = ent(t);
         float step = c->step > 0 ? c->step : .5f;
         float v = temp[e].active ? temp[e].v : c->b;
-        if (v <= NO_VALUE) { ui_say("Diese Heizung hat gerade keinen Sollwert", AMBER); return; }
+        if (v <= NO_VALUE) { ui_say(T("Diese Heizung hat gerade keinen Sollwert"), AMBER); return; }
         v = roundf(v / step) * step + dir * step;
         if (v < 5 || v > 35) return;
         temp[e].v = v;
@@ -538,7 +548,7 @@ void ui_key(int k)
 
 /* -------------------------------------------------------------- Zeichnen */
 
-static void decimal(char *s) { for (; *s; s++) if (*s == '.') { *s = ','; return; } }
+static void decimal(char *s) { if (!lang_de()) return; for (; *s; s++) if (*s == '.') { *s = ','; return; } }
 
 static void value_text(const Entity *e, char *out, size_t size)
 {
@@ -562,33 +572,33 @@ static const char *state_text(const Tile *t, char *b, size_t size)
     const char *s = e ? e->state : "", *dc = e ? e->dclass : "";
     int on = is_on(t);
 
-    if (t->ent < 0) return "Fehlt noch";
+    if (t->ent < 0) return T("Fehlt noch");
     if (!*s) return "…";
     if (!available(t)) return "Offline";
     if (is(t, "cover")) {
-        if (!strcmp(s, "opening")) return "Öffnet …";
-        if (!strcmp(s, "closing")) return "Schließt …";
-        if (e->a > 0 && e->a < 100) { snprintf(b, size, "%.0f %% offen", e->a); return b; }
-        return !strcmp(s, "closed") ? "Zu" : "Offen";
+        if (!strcmp(s, "opening")) return T("Öffnet …");
+        if (!strcmp(s, "closing")) return T("Schließt …");
+        if (e->a > 0 && e->a < 100) { snprintf(b, size, T("%.0f %% offen"), e->a); return b; }
+        return !strcmp(s, "closed") ? T("Zu") : T("Offen");
     }
     if (is(t, "climate")) {
-        if (e->b <= NO_VALUE) return on ? "An" : "Aus";
-        snprintf(b, size, "Soll %.1f °C", e->b);
+        if (e->b <= NO_VALUE) return on ? T("An") : T("Aus");
+        snprintf(b, size, T("Soll %.1f °C"), e->b);
         decimal(b);
         return b;
     }
-    if (is(t, "lock")) return on ? "Offen" : "Verriegelt";
-    if (is(t, "button") || is(t, "input_button")) return "Drücken";
-    if (is(t, "script")) return on ? "Läuft" : "Starten";
+    if (is(t, "lock")) return on ? T("Entriegelt") : T("Verriegelt");
+    if (is(t, "button") || is(t, "input_button")) return T("Drücken");
+    if (is(t, "script")) return on ? T("Läuft") : T("Starten");
     if (is(t, "binary_sensor")) {
-        if (strstr(dc, "door") || !strcmp(dc, "window") || !strcmp(dc, "opening")) return on ? "Offen" : "Zu";
-        if (!strcmp(dc, "motion") || !strcmp(dc, "occupancy")) return on ? "Bewegung" : "Ruhig";
-        if (!strcmp(dc, "presence")) return on ? "Da" : "Weg";
-        if (!strcmp(dc, "moisture")) return on ? "Nass" : "Trocken";
-        if (!strcmp(dc, "smoke")) return on ? "Rauch!" : "Alles gut";
+        if (strstr(dc, "door") || !strcmp(dc, "window") || !strcmp(dc, "opening")) return on ? T("Offen") : T("Zu");
+        if (!strcmp(dc, "motion") || !strcmp(dc, "occupancy")) return on ? T("Bewegung") : T("Ruhig");
+        if (!strcmp(dc, "presence")) return on ? T("Da") : T("Weg");
+        if (!strcmp(dc, "moisture")) return on ? T("Nass") : T("Trocken");
+        if (!strcmp(dc, "smoke")) return on ? T("Rauch!") : T("Alles gut");
     }
     if (is(t, "sensor")) { value_text(e, b, size); return b; }
-    return on ? "An" : "Aus";
+    return on ? T("An") : T("Aus");
 }
 
 static Color accent_of(const Tile *t)
@@ -617,6 +627,52 @@ static void button(int x, int y, int w, int h, int ic, int on)
     d_icon(ic, 1, x + w / 2, y + h / 2, on ? WHITE : FAINT);
 }
 
+/* Halbkreis aus dicht gesetzten Punkten - gedrehte Formen kann die Zeichenschicht
+ * nicht. Winkel 0 = links, 1 = rechts. */
+static void draw_gauge(const Tile *t, int x, int y, int w, int ok, const char *value, const char *name)
+{
+    static const Color col[GC_COUNT] = { GREEN, AMBER, RED, CYAN };
+    const int N = 120, R = 78, cx = x + w / 2, cy = y + 104;
+    static float si[121], co[121];
+    float lo = t->g[0], span = t->g[t->gn] - lo, v = ok ? (float)atof(ent(t)->state) : lo;
+    Color c = FAINT;
+    char b[24];
+
+    if (!co[0]) for (int i = 0; i <= N; i++) { si[i] = sinf(i * 3.14159265f / N); co[i] = -cosf(i * 3.14159265f / N); }
+    for (int i = 0; i <= N; i++) {
+        float at = lo + span * i / N;
+        int s = 0;
+        while (s < t->gn - 1 && at >= t->g[s + 1]) s++;
+        d_dot(cx + co[i] * R - 6, cy - si[i] * R - 6, 12, ok ? col[t->gc[s]] : CARD2);
+    }
+    if (ok) {
+        float f = (v - lo) / span, a, s1, c1;
+        a = (f < 0 ? 0 : f > 1 ? 1 : f) * 3.14159265f;
+        s1 = sinf(a);
+        c1 = -cosf(a);
+        for (int r = 0; r <= 62; r++) {
+            float d = 7 - r * 4.5f / 62;
+            d_dot(cx + c1 * r - d / 2, cy - s1 * r - d / 2, d, WHITE);
+        }
+        c = WHITE;
+    }
+    d_dot(cx - 7, cy - 7, 14, c);
+    d_dot(cx - 3, cy - 3, 6, CARD);
+    snprintf(b, sizeof(b), "%g", lo);
+    d_text(F_REGULAR, 12, cx - R, cy + 22, 1, 50, FAINT, b);
+    snprintf(b, sizeof(b), "%g", t->g[t->gn]);
+    d_text(F_REGULAR, 12, cx + R, cy + 22, 1, 50, FAINT, b);
+    d_text(F_BOLD, 22, cx, cy + 42, 1, w - 12, c, value);
+    d_text(F_REGULAR, 14, cx, cy + 66, 1, w - 12, SUB, name);
+}
+
+/* Lange Namen erst kleiner schreiben; gekuerzt wird nur, was dann noch zu lang ist. */
+static int fit(int font, int size, int w, const char *s)
+{
+    while (size > 12 && gfx_text_w(font, size, s) > w) size--;
+    return size;
+}
+
 static void draw_item(int i, int ox, const Tile *scene)
 {
     const Item *it = &items[i];
@@ -635,21 +691,21 @@ static void draw_item(int i, int ox, const Tile *scene)
     if (alloff) {
         int n = lamps_on(group_of_tile(t));
         on = 0;
-        snprintf(b, sizeof(b), n ? "%d an" : "Alles aus", n);
+        snprintf(b, sizeof(b), n ? T("%d an") : T("Alles aus"), n);
         sub = b;
         ac = n ? AMBER : SUB;
     } else {
-        sub = is(t, "scene") && ok ? (on ? "Aktiv" : "Aus") : state_text(t, b, sizeof(b));
+        sub = is(t, "scene") && ok ? (on ? T("Aktiv") : T("Aus")) : state_text(t, b, sizeof(b));
         ac = accent_of(t);
     }
     lit = on || sensor || (is(t, "climate") && ok) || (is(t, "lock") && ok);
     if (!alloff && !lit) ac = SUB;
     if (on && !sensor && !is(t, "climate")) sc = ac;
     if (!ok) { ac = nc = sc = FAINT; lit = 0; }
-    if (busy) { sub = pend[t->ent].want ? "Schaltet ein …" : "Schaltet aus …"; sc = CYAN; }
-    if (busy && w < 130) sub = "Schaltet …";
+    if (busy) { sub = pend[t->ent].want ? T("Schaltet ein …") : T("Schaltet aus …"); sc = CYAN; }
+    if (busy && w < 130) sub = T("Schaltet …");
     if (ask) {
-        sub = w < 130 ? "Sicher?" : "Nochmal tippen";
+        sub = w < 130 ? T("Sicher?") : T("Nochmal tippen");
         sc = AMBER;
         line = AMBER;
     }
@@ -668,14 +724,16 @@ static void draw_item(int i, int ox, const Tile *scene)
     if (on && is(t, "binary_sensor")) line = AMBER;
     d_card(x, y, w, h, fill, line);
 
-    if (t->size == SZ_S || t->size == SZ_T) {
+    if (t->gn && t->size == SZ_L && sensor) {
+        draw_gauge(t, x, y, w, ok && e->state[0] != 'u', sub, name);
+    } else if (t->size == SZ_S || t->size == SZ_T) {
         int tall = t->size == SZ_T;
         d_badge(ic, tall, cx, y + (tall ? 72 : 26), ac, lit);
         if (sensor && ok) {           /* hier ist der Wert die Hauptsache */
             d_text(F_BOLD, tall ? 18 : 16, cx, y + (tall ? 120 : 62), 1, w - 8, WHITE, sub);
-            d_text(F_REGULAR, 14, cx, y + (tall ? 141 : 79), 1, w - 8, SUB, name);
+            d_text(F_REGULAR, fit(F_REGULAR, 14, w - 8, name), cx, y + (tall ? 141 : 79), 1, w - 8, SUB, name);
         } else {
-            d_text(F_MEDIUM, 15, cx, y + (tall ? 118 : 62), 1, w - 8, nc, name);
+            d_text(F_MEDIUM, fit(F_MEDIUM, 15, w - 8, name), cx, y + (tall ? 118 : 62), 1, w - 8, nc, name);
             d_text(F_REGULAR, 14, cx, y + (tall ? 137 : 79), 1, w - 8, sc, sub);
         }
     } else if (t->size == SZ_W) {
@@ -710,7 +768,7 @@ static void draw_item(int i, int ox, const Tile *scene)
             else strcpy(b, "–");
             d_text(F_BOLD, 18, cx, by + 23, 1, bw + 6,
                    ok && temp[t->ent].active ? CYAN : nc, b);
-            d_text(F_REGULAR, 14, cx, by + 42, 1, bw + 6, SUB, "Soll");
+            d_text(F_REGULAR, 14, cx, by + 42, 1, bw + 6, SUB, T("Soll"));
         } else if (ctl) {
             button(x + 16, by, bw, 46, IC_CHEVRON_UP, ok);
             button(x + 24 + bw, by, bw, 46, IC_STOP, ok);
@@ -722,8 +780,8 @@ static void draw_item(int i, int ox, const Tile *scene)
         if (sensor) {
             d_text(F_BOLD, 26, cx, y + (co2 ? 104 : 116), 1, w - 12, nc, sub);
             d_text(F_MEDIUM, 15, cx, y + (co2 ? 128 : 146), 1, w - 12, nc, name);
-            if (co2) d_pill(cx, y + 143, ac, ac == GREEN ? "Gute Luft" :
-                                             ac == AMBER ? "Bitte lüften" : "Dringend lüften");
+            if (co2) d_pill(cx, y + 143, ac, ac == GREEN ? T("Gute Luft") :
+                                             ac == AMBER ? T("Bitte lüften") : T("Dringend lüften"));
         } else {
             int sx = cx - 22, sy = y + 150;
             d_text(F_BOLD, 18, cx, y + 109, 1, w - 12, nc, name);
@@ -763,7 +821,7 @@ static void header(const SysInfo *s)
     }
     if (cur.conn == CONN_ERROR) d_text(F_MEDIUM, 14, 66, 63, 0, 290, RED, cur.error);
     else gfx_text(F_REGULAR, 14, 66, 63, SUB, cur.conn == CONN_OK ? "Dashboard" :
-                  cur.conn == CONN_SETUP ? "Nicht eingerichtet" : "Verbinde …");
+                  cur.conn == CONN_SETUP ? T("Nicht eingerichtet") : T("Verbinde …"));
 
     if (nscr > 1 && nscr <= 16)
         for (int i = 0; i < dots; i++)
@@ -778,7 +836,8 @@ static void header(const SysInfo *s)
     gmtime_r(&t, &tm);               /* t ist schon Ortszeit */
     snprintf(b, sizeof(b), "%02d:%02d", tm.tm_hour, tm.tm_min);
     d_text(F_BOLD, 22, right, 42, 2, 200, WHITE, b);
-    snprintf(b, sizeof(b), "%s, %d. %s", wd[tm.tm_wday], tm.tm_mday, mo[tm.tm_mon]);
+    if (lang_de()) snprintf(b, sizeof(b), "%s, %d. %s", wd[tm.tm_wday], tm.tm_mday, mo[tm.tm_mon]);
+    else snprintf(b, sizeof(b), "%s, %s %d", T(wd[tm.tm_wday]), T(mo[tm.tm_mon]), tm.tm_mday);
     d_text(F_REGULAR, 14, right, 63, 2, 200, SUB, b);
 
     gfx_fill(806, 24, 1, 40, BORDER);
@@ -821,7 +880,7 @@ void ui_draw(const Model *m, const SysInfo *s)
         seen_failed = cur.cmd_failed;
         memset(pend, 0, sizeof(pend));
         memset(temp, 0, sizeof(temp));
-        snprintf(b, sizeof(b), "Nicht geschaltet: %s", cur.cmd_error);
+        snprintf(b, sizeof(b), T("Nicht geschaltet: %s"), cur.cmd_error);
         ui_say(b, RED);
     }
     update_pending();
@@ -846,9 +905,9 @@ void ui_draw(const Model *m, const SysInfo *s)
             for (int i = scr_first[scr]; i < scr_first[scr + 1]; i++) draw_item(i, ox, scene);
         }
         if (!nscr) {
-            d_text(F_BOLD, 22, 480, 280, 1, 800, WHITE, "Noch keine Dashboards");
+            d_text(F_BOLD, 22, 480, 280, 1, 800, WHITE, T("Noch keine Dashboards"));
             d_text(F_REGULAR, 16, 480, 312, 1, 800, SUB,
-                   "Oben rechts auf das Zahnrad tippen oder START drücken.");
+                   T("Oben rechts auf das Zahnrad tippen oder START drücken."));
         }
         header(s);
     }

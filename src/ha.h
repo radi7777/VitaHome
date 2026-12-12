@@ -33,7 +33,7 @@ typedef struct {
 typedef struct { char id[96], name[48], area[32], dclass[20]; } CatItem;
 enum { CAT_NONE, CAT_LOADING, CAT_READY, CAT_FAILED };
 
-typedef struct { char host[160]; char token[512]; int poll; } Config;
+typedef struct { char host[160]; char token[512]; int poll, lang; } Config;
 
 double mono_now(void);
 

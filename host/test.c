@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "../src/dash.h"
 #include "../src/gfx.h"
+#include "../src/lang.h"
 #include "../src/ui.h"
 #include "../src/websetup.h"
 extern unsigned char fb[SCREEN_H][SCREEN_W][3];
@@ -72,6 +73,15 @@ int main(int argc, char **argv)
     ui_goto_page(page("Wohnzimmer")); frames(.6); shot("neu-4-auto-wohnzimmer");
     ui_goto_page(page("Schlafzimmer")); frames(.6); shot("neu-5-auto-schlafzimmer");
 
+    check("Namen kommen aus HA", !dash_find(&dash.p[page("Wohnzimmer")], "light.tisch")->name[0]);
+    puts("-- Sprache");
+    menu_open(); frames(.1); row(3); row(3); frames(.1); check("Englisch gewaehlt", !lang_de()); shot("en-menu");
+    ui_key(K_MENU); frames(.2); ui_goto_page(page("Schlafzimmer")); frames(.6); shot("en-auto-schlafzimmer");
+    menu_open(); frames(.1); row(0); shot("en-verbindung"); row(2); frames(.2); shot("en-web");
+    check("Webseite englisch", !system("curl -s http://127.0.0.1:8080/ | grep -q 'Send to the Vita'"));
+    ui_key(K_MENU); frames(.1); { Config c; check("Sprache gespeichert", !config_load(cfg, &c) && c.lang == LANG_EN && !strcmp(c.token, "test")); }
+    menu_open(); frames(.1); row(3); check("Automatisch = Deutsch", lang_de()); ui_key(K_MENU); frames(.2);
+
     puts("-- Dashboards bearbeiten");
     before = dash.n;
     tap(920, 43); frames(.1); check("Zahnrad oeffnet Einstellungen", menu_active());
@@ -86,6 +96,19 @@ int main(int argc, char **argv)
     ui_key(K_BACK); ui_key(K_BACK); frames(.1); row(6);
     check("Loeschen fragt nach", dash.n == before + 1);
     row(6); check("geloescht", dash.n == before);
+    { char a[32], c[32]; int i;                    /* sortieren */
+      ui_key(K_MENU); frames(.1); menu_open(); frames(.1); row(1);
+      strcpy(a, dash.p[0].title); strcpy(c, dash.p[1].title);
+      for (i = 0; i <= 20; i++) { ui_pointer(880, 98 + 2 * 54 + 20 + i * 5, 1); ui_draw(&m, &s); }
+      shot("ziehen"); ui_pointer(0, 0, 0); frames(.1);
+      check("am Griff nach unten gezogen", !strcmp(dash.p[2].title, a) && !strcmp(dash.p[0].title, c) && menu_active());
+      for (i = 0; i < 70; i++) { ui_pointer(300, 98 + 4 * 54 + 20, 1); ui_draw(&m, &s); usleep(8000); }
+      for (i = 0; i <= 20; i++) { ui_pointer(300, 98 + 4 * 54 + 20 - i * 6, 1); ui_draw(&m, &s); }
+      ui_pointer(0, 0, 0); frames(.1);
+      check("lange druecken und zurueckziehen", !strcmp(dash.p[0].title, a) && !strcmp(dash.p[1].title, c));
+      for (i = 0; i <= 200; i++) { ui_pointer(880, i < 10 ? 98 + 2 * 54 + 20 + i * 40 : 530, 1); ui_draw(&m, &s); }
+      ui_pointer(0, 0, 0); frames(.1);
+      check("ans Ende gezogen", !strcmp(dash.p[dash.n - 1].title, a) && dash.n == before); }
     ui_key(K_MENU); frames(.2);
     before = dash.n; check("Datei stimmt", dash_load(dp) == before);
 
@@ -113,6 +136,14 @@ int main(int argc, char **argv)
     { int x = 0, y = 280; for (x = 320; x < 640 && st("cover.rollo_schlafzimmer", "closed"); x += 30) { tap(x, y); frames(.5); } }
     shot("rollo"); frames(6); check("Rollo offen", st("cover.rollo_schlafzimmer", "open"));
     for (int i = 0; i < dash.n; i++) { snprintf(n, sizeof(n), "seite-%02d", i); ui_goto_page(i); frames(.4); shot(n); }
+    lang_set(LANG_EN); check("englisches Beispiel", dash_load("examples/dashboards.en.txt") > 0); ui_reload(); ui_goto_page(0); frames(.8);
+    tap(300, 180); tap(420, 280); frames(1);
+    for (int i = 0; i < dash.n; i++) { snprintf(n, sizeof(n), "en-seite-%02d", i); ui_goto_page(i); frames(.4); shot(n); }
+    lang_set(LANG_DE); dash_load(argv[1]); ui_reload();
+    { Tile *t = &dash.p[page("Solar")].g[2].t[0]; char f[220]; snprintf(f, sizeof(f), "%s/g.txt", argv[2]);
+      dash_save(f); dash_load(f); t = &dash.p[page("Solar")].g[2].t[0];
+      check("Gauge uebersteht Speichern", t->gn == 3 && t->g[0] == -3500 && t->g[2] == 3500 && t->g[3] == 6000 && t->gc[2] == GC_RED); }
+    ui_reload();
     puts("-- Server wird gestoppt"); fclose(fopen(argv[3], "w"));
     frames(6); check("Fehler erkannt", m.conn == CONN_ERROR); printf("     \"%s\"\n", m.error);
     ui_goto_page(0); tap(300, 180); frames(.1); shot("offline");

@@ -1,63 +1,60 @@
 # VitaHome
 
-Home-Assistant-Dashboards für die PS Vita: Lampen, Rollos, Steckdosen, Heizung
-und Messwerte, bedienbar per Touch oder Tasten.
+**English** · [Deutsch](README.de.md)
 
-![Wohnzimmer](docs/wohnzimmer.png)
+Home Assistant dashboards for the PS Vita: lights, covers, outlets, heating and
+sensors, controlled by touch or buttons.
+
+![Living room](docs/en-livingroom.png)
 
 | | |
 |---|---|
-| ![Schlafzimmer](docs/schlafzimmer.png) | ![Energie](docs/energie.png) |
+| ![Bedroom](docs/en-bedroom.png) | ![Solar](docs/en-solar.png) |
 
-*Bilder aus der Testumgebung mit erfundenen Geräten und Werten.*
+*Screenshots from the test environment with made-up devices and values.*
 
-## Funktionen
-- Ein Dashboard pro Raum, Wechsel durch Wischen oder mit L/R
-- Liest Geräte und Räume aus Home Assistant und legt daraus Dashboards an
-- Dashboards und Kacheln direkt auf der Vita bearbeiten
-- Zugangsdaten per Bildschirmtastatur oder am Handy/PC im Browser eingeben
-- Nachfrage vor dem Schalten, pro Kachel einstellbar
+## Features
+- One dashboard per room, change by swiping or with L/R
+- Reads devices and areas from Home Assistant and builds dashboards from them
+- Edit dashboards and tiles on the Vita, reorder dashboards by dragging
+- Gauges with colour ranges for sensors such as solar power and consumption
+- Enter login details on the on-screen keyboard or in a browser on your phone/PC
+- Optional confirmation before switching, per tile
+- English and German; device names come from Home Assistant
 
-## Voraussetzungen
-- PS Vita mit HENkaku/Ensō und VitaShell (getestet mit Firmware 3.65)
-- Home Assistant, im WLAN erreichbar, und ein langlebiges Zugriffstoken
-  (Home Assistant → Profil → Sicherheit)
+## Requirements
+- PS Vita with HENkaku/Ensō and VitaShell (tested on firmware 3.65)
+- Home Assistant reachable on your Wi-Fi, and a long-lived access token
+  (Home Assistant → Profile → Security)
 
-## Installieren
-`VitaHome.vpk` auf die Vita kopieren und in VitaShell installieren. Beim ersten
-Start führt die App durch die Einrichtung, später geht alles über das Zahnrad.
-Gespeichert wird in `ux0:data/VitaHome/` (`config.txt`, `dashboards.txt`).
+## Install
+Copy `VitaHome.vpk` to the Vita and install it with VitaShell. On first start the
+app guides you through the setup; later everything is behind the gear icon.
+Settings are stored in `ux0:data/VitaHome/` (`config.txt`, `dashboards.txt`).
 
-## Stand
-Frühe Version. Bisher nur gegen das mitgelieferte Test-Home-Assistant geprüft;
-HTTPS ist ungetestet. Die Oberfläche gibt es nur auf Deutsch.
+## Status
+Early version. So far only tested against the included test server, not yet
+against a real Home Assistant; HTTPS is untested.
 
-**Sicherheit:** Das Token liegt unverschlüsselt auf der Speicherkarte, und die
-Eingabe per Browser läuft über einfaches HTTP. Beides nur im eigenen WLAN nutzen.
+**Security:** the token is stored unencrypted on the memory card, and entering it
+by browser uses plain HTTP. Only use it on your own Wi-Fi.
 
-## Bauen
-Braucht [VitaSDK](https://vitasdk.org) und CMake.
+## Build
+Needs [VitaSDK](https://vitasdk.org) and CMake.
 
     export VITASDK=$HOME/vitasdk PATH=$HOME/vitasdk/bin:$PATH
     cmake -S . -B build && cmake --build build      # build/VitaHome.vpk
 
-`host/run.sh` testet Oberfläche und Netzwerk am Mac und legt Bilder in `host/out/`
-ab. `tools/make_assets.py` erzeugt Symbole und LiveArea-Bilder.
+`host/run.sh` tests the UI and networking on a Mac and writes pictures to
+`host/out/`. Code comments are in German.
 
-## Test-Home-Assistant
-    python3 host/mock_ha.py 18123 <IP des Rechners>     # in der App: token = test
+## Test server
+    python3 host/mock_ha.py 18123 <IP of this computer>     # in the app: token = test
 
-Dazu passend: `beispiel/dashboards.txt`.
+Matching dashboards: `examples/dashboards.en.txt`.
 
-## Aufbau
-- `src/ha.c` Netzwerk-Thread: Abfrage per `/api/template`, Dienste, Gerätekatalog
-- `src/dash.c` Datenmodell, Datei, Dashboards aus Räumen erzeugen
-- `src/ui.c` Dashboards: Layout, Wischen, Zustände, Schalten
-- `src/menu.c` Einstellungen und Editor, `src/websetup.c` Eingabe per Browser
-- `src/draw.c` Grundformen, `src/gfx_vita.c` / `host/gfx_host.c` Zeichenschicht
-- `src/main.c`, `src/platform_vita.c` Touch, Tasten, Tastatur, Akku, WLAN
-
-## Fremde Bestandteile
-Schrift [Inter](https://rsms.me/inter/) (SIL OFL 1.1, siehe `fonts/LICENSE-Inter.txt`),
-Symbole [Material Design Icons](https://pictogrammers.com) (Apache 2.0).
-Kein offizielles Projekt von Home Assistant oder Sony.
+## License
+MIT, see [LICENSE](LICENSE). Third-party parts: [Inter](https://rsms.me/inter/) font
+(SIL OFL 1.1, see `fonts/LICENSE-Inter.txt`),
+[Material Design Icons](https://pictogrammers.com) (Apache 2.0).
+Not affiliated with Home Assistant or Sony.

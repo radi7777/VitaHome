@@ -1,7 +1,9 @@
 #include <string.h>
+#include <psp2/apputil.h>
 #include <psp2/ime_dialog.h>
 #include <psp2/kernel/rng.h>
 #include <psp2/net/netctl.h>
+#include <psp2/system_param.h>
 #include "platform.h"
 #include "util.h"
 
@@ -85,4 +87,11 @@ unsigned plat_random(void)
     unsigned v = 0;
     sceKernelGetRandomNumber(&v, sizeof(v));
     return v;
+}
+
+int plat_german(void)
+{
+    int l = -1;
+    sceAppUtilSystemParamGetInt(SCE_SYSTEM_PARAM_ID_LANG, &l);
+    return l == SCE_SYSTEM_PARAM_LANG_GERMAN;
 }

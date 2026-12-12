@@ -92,3 +92,6 @@ scene.relax|Relax|Wohnzimmer|||unknown
 scene.tv|TV|Wohnzimmer|||unknown
 scene.essen|Essen|Wohnzimmer|||unknown
 scene.hell|Hell|Wohnzimmer|||unknown
+sensor.tag_share_solar|Daily share solar|||%|74
+sensor.solar_prognose_rest_heute|Solar Prognose Rest heute||energy|kWh|2.1
+sensor.solar_prognose_morgen|Solar Prognose morgen||energy|kWh|9.5

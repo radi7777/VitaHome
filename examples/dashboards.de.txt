@@ -117,6 +117,23 @@ group = WLAN
 tile = switch.gaste_wlan | Gäste-WLAN | wifi | L | confirm
 tile = sensor.repeater_temperatur | Repeater | thermometer | W |
 
+page = Solar | solar-power
+group = Leistung
+tile = sensor.solar_leistung | Solar | solar-power | L |  | 0 red 100 amber 500 green 4000
+tile = sensor.hausverbrauch | Hausverbrauch | home | L |  | 0 green 2000 amber 3500 red 5000
+group = Batterie
+tile = sensor.batterie_1 | Anlage 1 | battery-high | L |  | 0 red 20 amber 50 green 100
+tile = sensor.batterie_2 | Anlage 2 | battery-high | L |  | 0 red 20 amber 50 green 100
+group = Netz
+tile = sensor.netz_leistung | Netz | transmission-tower | L |  | -3500 green 1500 amber 3500 red 6000
+tile = sensor.batterie_laden_gesamt | Batterie laden | battery-charging | W |
+tile = sensor.batterie_entladen_gesamt | Batterie entladen | battery-high | W |
+group = Ertrag
+tile = sensor.tag_solar_yield | Heute | solar-power | W |
+tile = sensor.tag_share_solar | Anteil Solar | leaf | W |
+tile = sensor.solar_prognose_rest_heute | Rest heute | weather-sunset | W |
+tile = sensor.solar_prognose_morgen | Morgen | white-balance-sunny | W |
+
 page = Energie | lightning-bolt
 group = Jetzt
 tile = sensor.hausverbrauch | Hausverbrauch | home | L |

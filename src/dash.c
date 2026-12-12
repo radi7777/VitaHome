@@ -1,9 +1,11 @@
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "dash.h"
 #include "icons.h"
+#include "lang.h"
 #include "util.h"
 
 Dash dash;
@@ -112,6 +114,25 @@ int icon_for_device(const char *id, const char *dc, int on)
 
 /* ----------------------------------------------------------------- Datei */
 
+static const char *const gauge_color[GC_COUNT] = { "green", "amber", "red", "cyan" };
+
+/* "0 red 100 amber 500 green 4000" */
+static void gauge_parse(Tile *t, char *s)
+{
+    int n = 0;
+    t->gn = 0;
+    for (char *w = strtok(s, " "); w; w = strtok(NULL, " ")) {
+        char *end;
+        int c = 0;
+        t->g[n] = strtof(w, &end);
+        if (end == w || *end || !(fabsf(t->g[n]) < 1e7f) || (n && t->g[n] <= t->g[n - 1])) return;
+        if (n == 3 || !(w = strtok(NULL, " "))) { t->gn = (unsigned char)n; return; }
+        while (c < GC_COUNT && strcmp(w, gauge_color[c])) c++;
+        if (c == GC_COUNT) return;
+        t->gc[n++] = (unsigned char)c;
+    }
+}
+
 int dash_load(const char *path)
 {
     char line[400];
@@ -122,12 +143,12 @@ int dash_load(const char *path)
     memset(&dash, 0, sizeof(dash));
     if (!f) return -1;
     while (fgets(line, sizeof(line), f)) {
-        char *k = trim(line), *v = strchr(k, '='), *a[5];
+        char *k = trim(line), *v = strchr(k, '='), *a[6];
         if (*k == '#' || !v) continue;
         *v++ = 0;
         k = trim(k);
-        split(v, '|', a, 5);
-        for (int i = 0; i < 5; i++) a[i] = trim(a[i]);
+        split(v, '|', a, 6);
+        for (int i = 0; i < 6; i++) a[i] = trim(a[i]);
         if (!strcmp(k, "page")) {
             p = dash_add_page(a[0], *a[1] ? icon_by_name(a[1]) : -1);
             g = NULL;
@@ -144,6 +165,7 @@ int dash_load(const char *path)
             for (char *w = strtok(a[4], ", "); w; w = strtok(NULL, ", "))
                 for (int i = 0; i < NFLAGS; i++)
                     if (!strcmp(w, flag_name[i].name)) t->flags |= flag_name[i].bit;
+            gauge_parse(t, a[5]);
         }
     }
     fclose(f);
@@ -163,7 +185,8 @@ int dash_save(const char *path)
     f = fopen(tmp, "w");
     if (!f) return -1;
     fprintf(f, "# VitaHome - Dashboards\n"
-               "# tile = Entity | Name | Symbol | S W T L | confirm,confirm_off,slow,only_on,readonly\n");
+               "# tile = entity | name | icon | S W T L | confirm,confirm_off,slow,only_on,readonly | gauge\n"
+               "# gauge = 0 red 20 amber 50 green 100\n");
     for (int i = 0; i < dash.n; i++) {
         Page *p = &dash.p[i];
         fprintf(f, "\npage = %s | %s\n", p->title, p->icon >= 0 ? icon_names[p->icon] : "");
@@ -176,6 +199,10 @@ int dash_save(const char *path)
                         t->icon >= 0 ? icon_names[t->icon] : "", size_name[t->size]);
                 for (int b = 0; b < NFLAGS; b++)
                     if (t->flags & flag_name[b].bit) { fprintf(f, "%s%s", sep, flag_name[b].name); sep = ","; }
+                if (t->gn) {
+                    fprintf(f, " | %g", t->g[0]);
+                    for (int b = 0; b < t->gn; b++) fprintf(f, " %s %g", gauge_color[t->gc[b]], t->g[b + 1]);
+                }
                 fputc('\n', f);
             }
         }
@@ -293,9 +320,8 @@ void dash_move_tile(Page *p, int *g, int *t, int dir)
 
 /* --------------------------------------------------------- Aus HA anlegen */
 
-static const struct { const char *title; } groups[] = {
-    { "Klima" }, { "Beleuchtung" }, { "Rollos" }, { "Steckdosen" },
-    { "Szenen" }, { "Fenster & Türen" }, { "Geräte" }, { "Werte" }
+static const char *const groups[] = {
+    "Klima", "Beleuchtung", "Rollos", "Steckdosen", "Szenen", "Fenster & Türen", "Geräte", "Werte"
 };
 
 static int group_of(const CatItem *c)
@@ -312,29 +338,34 @@ static int group_of(const CatItem *c)
     return 6;
 }
 
-/* "Küche Fenster Links Küche Fenster Links" und "Wohnzimmer Stehlampe" kuerzen. */
-static void short_name(char *out, size_t size, const CatItem *c)
+const char *dash_group_title(const Group *g)
+{
+    for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++)
+        if (lang_same(g->title, groups[i])) return T(groups[i]);
+    return g->title;
+}
+
+/* Namen kommen immer aus HA. Nur fuer die Anzeige faellt weg, was doppelt ist:
+ * "Küche Fenster Links Küche Fenster Links" und der Raum vor "Wohnzimmer Stehlampe". */
+void dash_short_name(char *out, size_t size, const char *name, const char *room)
 {
     char n[48];
-    size_t l, a = strlen(c->area);
+    size_t l, a = strlen(room);
 
-    copy_text(n, sizeof(n), c->name);
+    copy_text(n, sizeof(n), name);
     l = strlen(n);
     if (l % 2 && n[l / 2] == ' ' && !strncmp(n, n + l / 2 + 1, l / 2)) n[l / 2] = 0;
-    if (a && !strncmp(n, c->area, a) && n[a] == ' ' && n[a + 1]) memmove(n, n + a + 1, strlen(n + a));
-    if (!strcmp(c->dclass, "temperature") && has(n, "emperatur")) strcpy(n, "Temperatur");
-    if (!strcmp(c->dclass, "humidity") && has(n, "umidity|euchtigkeit")) strcpy(n, "Feuchte");
-    if (!strcmp(c->dclass, "carbon_dioxide")) strcpy(n, "CO2");
+    if (a && !strncmp(n, room, a) && n[a] == ' ' && n[a + 1]) memmove(n, n + a + 1, strlen(n + a));
     copy_text(out, size, n);
 }
 
 int dash_add_device(Page *p, const CatItem *c)
 {
-    const char *title = groups[group_of(c)].title;
+    const char *de = groups[group_of(c)], *title = T(de);
     Group *g = NULL;
     Tile *t;
 
-    for (int i = 0; i < p->n; i++) if (!strcmp(p->g[i].title, title)) g = &p->g[i];
+    for (int i = 0; i < p->n; i++) if (lang_same(p->g[i].title, de)) g = &p->g[i];
     if (!g) {
         if (p->n >= MAX_GROUPS) return -1;
         g = &p->g[p->n++];
@@ -347,7 +378,6 @@ int dash_add_device(Page *p, const CatItem *c)
     g->n++;
     memset(t, 0, sizeof(*t));
     strcpy(t->id, c->id);
-    short_name(t->name, sizeof(t->name), c);
     t->icon = -1;
     t->ent = -1;
     if (in_domain(c->id, "climate") || in_domain(c->id, "cover")) t->size = SZ_L;
@@ -371,7 +401,7 @@ int dash_from_area(const char *area)
     Page *p = dash_add_page(area, -1);
 
     if (!p) return -1;
-    for (int want = 0; want < 7; want++) {        /* "Werte" nur von Hand */
+    for (int want = 0; want < 7; want++) {        /* T("Werte") nur von Hand */
         int n = 0;
         for (int i = 0; i < catalog_n && n < 15; i++) {
             const CatItem *c = &catalog[i];
@@ -383,7 +413,6 @@ int dash_from_area(const char *area)
             Tile *t = &g->t[g->n++];
             memset(t, 0, sizeof(*t));
             strcpy(t->id, ID_ALLOFF);
-            strcpy(t->name, "Alle aus");
             t->icon = -1;
             t->ent = -1;
         }

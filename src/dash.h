@@ -3,6 +3,7 @@
 #ifndef DASH_H
 #define DASH_H
 
+#include <stddef.h>
 #include "ha.h"
 
 #define MAX_PAGES  24
@@ -20,11 +21,16 @@ enum { SZ_S, SZ_W, SZ_T, SZ_L, SZ_COUNT };      /* 1x1, 2x1, 1x2, 2x2 Zellen */
 #define TF_ONLY_ON      8         /* Tippen schaltet immer ein (Quellenwahl) */
 #define TF_READONLY    16         /* nur Anzeige */
 
+enum { GC_GREEN, GC_AMBER, GC_RED, GC_CYAN, GC_COUNT };
+
 typedef struct {
     char id[96];
     char name[40];                /* leer = Name aus Home Assistant */
     short icon;                   /* -1 = passend zum Geraet */
     unsigned char size, flags;
+    /* Anzeigeinstrument: gn Farbabschnitte zwischen den Grenzen g[0..gn], 0 = keins */
+    unsigned char gn, gc[3];      /* Farben: GC_... */
+    float g[4];
     short ent;                    /* Index in Model.e, -1 = keiner */
 } Tile;
 
@@ -52,4 +58,7 @@ int   icon_for_area(const char *title);
 int   icon_for_device(const char *id, const char *dclass, int on);
 int   in_domain(const char *id, const char *domain);
 
+/* Ueberschrift; die von der App vergebenen in der eingestellten Sprache */
+const char *dash_group_title(const Group *g);
+void dash_short_name(char *out, size_t size, const char *name, const char *room);
 #endif

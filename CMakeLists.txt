@@ -9,12 +9,12 @@ project(VitaHome C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_TITLEID "VHOM00001")
-set(VITA_VERSION "01.11")
+set(VITA_VERSION "01.20")
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_EXTENSIONS ON)
 
 add_executable(VitaHome src/main.c src/ui.c src/menu.c src/draw.c src/dash.c src/ha.c
-  src/websetup.c src/util.c src/gfx_vita.c src/platform_vita.c)
+  src/websetup.c src/util.c src/lang.c src/gfx_vita.c src/platform_vita.c)
 target_compile_options(VitaHome PRIVATE -O2 -Wall -Wextra)
 target_link_libraries(VitaHome
   vita2d freetype png16 jpeg bz2 curl ssl crypto zstd z m pthread

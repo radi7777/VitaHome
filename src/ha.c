@@ -6,6 +6,7 @@
 #include <time.h>
 #include <curl/curl.h>
 #include "ha.h"
+#include "lang.h"
 #include "util.h"
 
 #define MAX_CMD   16
@@ -64,6 +65,9 @@ int config_load(const char *path, Config *c)
         if (!strcmp(k, "host")) copy_text(c->host, sizeof(c->host), v);
         else if (!strcmp(k, "token")) copy_text(c->token, sizeof(c->token), v);
         else if (!strcmp(k, "poll")) c->poll = atoi(v);
+        else if (!strcmp(k, "lang")) {
+            for (int i = 0; i < LANG_COUNT; i++) if (!strcmp(v, lang_code[i])) c->lang = i;
+        }
     }
     fclose(f);
     if (c->poll < 1) c->poll = 1;
@@ -76,8 +80,8 @@ int config_save(const char *path, const Config *c)
     FILE *f = fopen(path, "w");
     int bad;
     if (!f) return -1;
-    fprintf(f, "# VitaHome - Zugang zu Home Assistant\nhost = %s\ntoken = %s\npoll = %d\n",
-            c->host, c->token, c->poll);
+    fprintf(f, "# VitaHome\nhost = %s\ntoken = %s\npoll = %d\nlang = %s\n",
+            c->host, c->token, c->poll, lang_code[c->lang]);
     bad = ferror(f);
     return fclose(f) || bad ? -1 : 0;
 }
@@ -145,19 +149,19 @@ static int post(const char *path, const char *body, char *resp, long secs,
     }
     if (rc != CURLE_OK) {
         snprintf(err, errsize, "%s",
-                 rc == CURLE_OPERATION_TIMEDOUT ? "Home Assistant antwortet nicht" :
-                 rc == CURLE_COULDNT_CONNECT    ? "Home Assistant nicht erreichbar" :
-                 rc == CURLE_COULDNT_RESOLVE_HOST ? "Adresse nicht gefunden" :
+                 rc == CURLE_OPERATION_TIMEDOUT ? T("Home Assistant antwortet nicht") :
+                 rc == CURLE_COULDNT_CONNECT    ? T("Home Assistant nicht erreichbar") :
+                 rc == CURLE_COULDNT_RESOLVE_HOST ? T("Adresse nicht gefunden") :
                  curl_easy_strerror(rc));
         return -1;
     }
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     if (status == 401) {
-        snprintf(err, errsize, "Token wird abgelehnt");
+        snprintf(err, errsize, T("Token wird abgelehnt"));
         return -1;
     }
     if (status < 200 || status > 299) {
-        snprintf(err, errsize, "Home Assistant meldet Fehler %ld", status);
+        snprintf(err, errsize, T("Home Assistant meldet Fehler %ld"), status);
         return -1;
     }
     return 0;
@@ -238,7 +242,7 @@ static int refresh(char *resp, int all)
     }
     if (!t || (gen == list_gen && got < n)) {
         model.conn = CONN_ERROR;
-        copy_text(model.error, sizeof(model.error), "Unerwartete Antwort von Home Assistant");
+        copy_text(model.error, sizeof(model.error), T("Unerwartete Antwort von Home Assistant"));
         pthread_mutex_unlock(&lock);
         return -1;
     }

@@ -6,4 +6,5 @@ int      text_input_open(const char *title, const char *initial, int max, int ty
 int      text_input_poll(char *out, int size);   /* 0 laeuft noch, 1 fertig, -1 abgebrochen */
 int      plat_ip(char *out, int size);           /* 0 = ok */
 unsigned plat_random(void);
+int      plat_german(void);              /* Systemsprache ist Deutsch */
 #endif

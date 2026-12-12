@@ -80,7 +80,7 @@ def livearea():
     ImageDraw.Draw(g).ellipse([520, -160, 960, 260], fill=(245, 170, 40, 70))
     bg.alpha_composite(g.filter(ImageFilter.GaussianBlur(90)))
     d.text((40, 40), "VitaHome", font=font(44), fill=(255, 255, 255))
-    d.text((42, 96), "Dashboards für Home Assistant", font=font(20, "Regular"), fill=(150, 160, 176))
+    d.text((42, 96), "Home Assistant Dashboards", font=font(20, "Regular"), fill=(150, 160, 176))
     save8(bg, "livearea/contents/bg.png")
     st = Image.new("RGBA", (280, 158), (26, 32, 43, 255))
     m = mask("home-lightbulb", 92); st.alpha_composite(tint(m, (250, 190, 50)), (94, 14))

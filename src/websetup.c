@@ -10,6 +10,7 @@
 #include <sys/select.h>
 #include <sys/socket.h>
 #include "platform.h"
+#include "lang.h"
 #include "util.h"
 #include "websetup.h"
 
@@ -77,13 +78,15 @@ static void page(int s, const char *msg, int ok)
         "border-box;font:inherit;padding:.7em;margin:.3em 0 1.1em;border-radius:10px;border:1px solid "
         "#303848;background:#1a202b;color:#fff}button{background:#fab828;color:#111;font-weight:600}"
         "small{color:#a0aaba}.m{color:#fab828}</style><h1>VitaHome</h1><p class=m>";
-    static const char b[] =
-        "</p><form method=post>Code auf der Vita<input name=code inputmode=numeric autocomplete=off "
-        "required>Adresse von Home Assistant<input name=host required "
-        "placeholder='homeassistant.local:8123'>"
-        "Zugriffstoken<textarea name=token rows=5 required></textarea>"
-        "<small>In Home Assistant: Profil &rarr; Sicherheit &rarr; Langlebige Zugriffstoken</small>"
-        "<p><button>An die Vita senden</button></form>";
+    char b[900];
+    snprintf(b, sizeof(b),
+        "</p><form method=post>%s<input name=code inputmode=numeric autocomplete=off "
+        "required>%s<input name=host required placeholder='homeassistant.local:8123'>"
+        "%s<textarea name=token rows=5 required></textarea><small>%s</small>"
+        "<p><button>%s</button></form>",
+        T("Code auf der Vita"), T("Adresse von Home Assistant"), T("Zugriffstoken"),
+        T("In Home Assistant: Profil &rarr; Sicherheit &rarr; Langlebige Zugriffstoken"),
+        T("An die Vita senden"));
     send_all(s, a);
     send_all(s, msg);
     if (!ok) send_all(s, b);
@@ -117,14 +120,14 @@ static void serve(int s)
     field(body, "code", cd, sizeof(cd));
     field(body, "host", c.host, sizeof(c.host));
     field(body, "token", c.token, sizeof(c.token));
-    if (wrong >= MAX_WRONG) { page(s, "Zu viele Versuche. Bitte auf der Vita neu öffnen.", 1); return; }
-    if (strcmp(cd, code)) { wrong++; page(s, "Der Code stimmt nicht.", 0); return; }
-    if (!c.host[0] || !c.token[0]) { page(s, "Adresse und Token werden gebraucht.", 0); return; }
+    if (wrong >= MAX_WRONG) { page(s, T("Zu viele Versuche. Bitte auf der Vita neu öffnen."), 1); return; }
+    if (strcmp(cd, code)) { wrong++; page(s, T("Der Code stimmt nicht."), 0); return; }
+    if (!c.host[0] || !c.token[0]) { page(s, T("Adresse und Token werden gebraucht."), 0); return; }
     pthread_mutex_lock(&lock);
     conf = c;
     have_new = 1;
     pthread_mutex_unlock(&lock);
-    page(s, "Gesendet. Weiter geht es auf der Vita.", 1);
+    page(s, T("Gesendet. Weiter geht es auf der Vita."), 1);
 }
 
 static void *worker(void *arg)
