@@ -19,6 +19,14 @@ for l in open(os.environ.get("MOCK_DATA") or os.path.join(os.path.dirname(os.pat
 
 def setst(e, v, **kw):
     if e in E: E[e].update(state=v, ch=int(time.time()), **kw)
+def source(e, v):
+    """Wie am AV-Receiver: ein Eingang zur Zeit, Beamer aus schaltet alle ab."""
+    setst(e, v)
+    inputs = ("switch.playstation", "switch.youtube")
+    if e in inputs and v == "on":
+        setst("switch.beamer", "on")
+        [setst(i, "off") for i in inputs if i != e]
+    if e == "switch.beamer" and v == "off": [setst(i, "off") for i in inputs]
 def later(sec, *a, **kw): 
     t = threading.Timer(sec, setst, a, kw); t.daemon = True; t.start()
 
@@ -32,7 +40,8 @@ def call(dom, srv, e, d):
     if dom == "lock": return setst(e, "unlocked" if srv == "unlock" else "locked")
     on = "on" if srv == "turn_on" else "off"
     if e.startswith("scene."): return setst(e, "2026")
-    if e in ("switch.beamer", "switch.playstation", "switch.youtube"): return later(4, e, on)
+    if e in ("switch.beamer", "switch.playstation", "switch.youtube"):
+            t = threading.Timer(4, source, (e, on)); t.daemon = True; t.start(); return
     setst(e, on)
 
 class H(BaseHTTPRequestHandler):

@@ -108,6 +108,7 @@ static const struct { const char *de, *en; } tab[] = {
     { "Ja", "Yes" }, { "Nein", "No" }, { "Nur anzeigen, nicht schalten", "Display only, no switching" },
     { "Braucht lange zum Schalten", "Takes long to switch" },
     { "Überschrift der Gruppe", "Group heading" }, { "Vom Dashboard entfernen", "Remove from dashboard" },
+    { "Eingang: nur einer der Gruppe ist aktiv", "Input: only one in the group is active" },
     { "Als Gauge anzeigen", "Show as gauge" }, { "Skala von", "Scale from" }, { "Skala bis", "Scale to" },
     { "Farben", "Colours" }, { "Eigene", "Custom" }, { "Einfarbig", "Single colour" },
     { "Hoch ist gut", "High is good" }, { "Hoch ist schlecht", "High is bad" },

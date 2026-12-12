@@ -18,7 +18,7 @@ enum { SZ_S, SZ_W, SZ_T, SZ_L, SZ_COUNT };      /* 1x1, 2x1, 1x2, 2x2 Zellen */
 #define TF_CONFIRM      1         /* vor jedem Schalten nachfragen */
 #define TF_CONFIRM_OFF  2         /* nur vor dem Ausschalten */
 #define TF_SLOW         4         /* Geraet braucht lange (Beamer) */
-#define TF_ONLY_ON      8         /* Tippen schaltet immer ein (Quellenwahl) */
+#define TF_ONLY_ON      8         /* Eingangswahl: Tippen schaltet ein, die anderen der Gruppe aus */
 #define TF_READONLY    16         /* nur Anzeige */
 
 enum { GC_GREEN, GC_AMBER, GC_RED, GC_CYAN, GC_COUNT };

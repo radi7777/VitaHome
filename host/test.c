@@ -124,8 +124,11 @@ int main(int argc, char **argv)
     tap(830, 220); frames(.3); shot("w-3-beamer"); tap(830, 220); frames(8);
     check("Beamer an, zweiter Tipp ignoriert", st("switch.beamer", "on"));
     tap(770, 420); frames(7); check("PS5 an", st("switch.playstation", "on"));
+    tap(890, 420); frames(.3); shot("eingang");
+    tap(770, 420); frames(.3); tap(890, 420); frames(8);
+    check("Eingang: letzter Tipp gewinnt, nur einer an", st("switch.youtube", "on") && st("switch.playstation", "off"));
     tap(830, 220); frames(.3); check("Beamer fragt vor dem Ausschalten", st("switch.beamer", "on")); shot("w-4-nachfrage");
-    tap(830, 220); frames(8); check("Beamer aus", st("switch.beamer", "off"));
+    tap(830, 220); frames(8); check("Beamer aus", st("switch.beamer", "off")); frames(1); check("Eingaenge mit aus", st("switch.youtube", "off"));
     tap(420, 480); frames(1); check("Alle aus", st("light.tisch", "off") && st("light.kugel", "off"));
     for (int i = 0; i <= 5; i++) { ui_pointer(700 - i * 70, 300, 1); ui_draw(&m, &s); }
     shot("wischen"); ui_pointer(0, 0, 0); frames(.6);

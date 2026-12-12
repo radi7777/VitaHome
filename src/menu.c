@@ -352,7 +352,7 @@ static void scr_main(void)
     lang_row();
     note(T("Wischen oder L / R: Dashboard wechseln     START: Einstellungen     X: schalten"));
     note(T("Rollos und Heizung mit Tasten: Dreieck auf/wärmer, Quadrat zu/kälter"));
-    note("VitaHome 1.2");
+    note("VitaHome 1.2.1");
 }
 
 static void scr_conn(void)
@@ -578,6 +578,9 @@ static void scr_tile(void)
     }
     if (row(IC_GAUGE, T("Braucht lange zum Schalten"), t->flags & TF_SLOW ? T("Ja") : T("Nein"))) {
         t->flags ^= TF_SLOW; changed(); return;
+    }
+    if (row(IC_CHECK, T("Eingang: nur einer der Gruppe ist aktiv"), t->flags & TF_ONLY_ON ? T("Ja") : T("Nein"))) {
+        t->flags ^= TF_ONLY_ON; changed(); return;
     }
 order:
     if (row(IC_CHEVRON_LEFT, T("Weiter nach vorn"), NULL)) { dash_move_tile(p, &tg, &tt, -1); changed(); return; }

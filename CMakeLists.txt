@@ -9,7 +9,7 @@ project(VitaHome C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_TITLEID "VHOM00001")
-set(VITA_VERSION "01.20")
+set(VITA_VERSION "01.21")
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_EXTENSIONS ON)
 

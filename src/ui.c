@@ -26,7 +26,7 @@ static short scr_page[MAX_SCR], scr_first[MAX_SCR + 1];
 
 /* Nach einem Befehl gilt der Zielzustand, bis HA ihn bestaetigt oder die Frist
  * ablaeuft. Sonst springt die Kachel bei der naechsten Abfrage kurz zurueck. */
-static struct { int active, want, slow; double until, from; } pend[MAX_ENT];
+static struct { int active, want, slow; double until, from; int quiet; } pend[MAX_ENT];
 static struct { int active, sent; float v; double at; } temp[MAX_ENT];
 
 static Model cur;
@@ -300,6 +300,7 @@ static void update_pending(void)
             } else if (t > pend[e].until) {
                 char b[128];
                 pend[e].active = 0;
+                if (pend[e].quiet) continue;
                 snprintf(b, sizeof(b), T("%s hat nicht reagiert"), tile_name(x));
                 ui_say(b, RED);
             }
@@ -329,6 +330,7 @@ static int send_cmd(const char *service, const int *e, int n, int want, double f
         pend[e[i]].active = 1;
         pend[e[i]].want = want;
         pend[e[i]].slow = slow;
+        pend[e[i]].quiet = 0;
         pend[e[i]].from = t + from;
         pend[e[i]].until = t + until;
     }
@@ -377,6 +379,24 @@ static void adjust(const Tile *t, int dir)
     }
 }
 
+/* Eingangswahl (z. B. am AV-Receiver): in einer Gruppe ist immer nur einer aktiv.
+ * Die anderen gehen sofort aus, nicht erst mit der naechsten Antwort von HA. */
+static void select_only(const Tile *t, double until)
+{
+    Group *g = group_of_tile(t);
+    double now = mono_now();
+    for (int i = 0; g && i < g->n; i++) {
+        const Tile *o = &g->t[i];
+        int e = o->ent;
+        if (o == t || e < 0 || e == t->ent || !(o->flags & TF_ONLY_ON) || !is_on(o)) continue;
+        pend[e].active = 1;
+        pend[e].quiet = 1;
+        pend[e].want = pend[e].slow = 0;
+        pend[e].from = now + 3;
+        pend[e].until = now + until;
+    }
+}
+
 static void activate(const Tile *t)
 {
     int e = t->ent, on, slow = t->flags & TF_SLOW;
@@ -411,8 +431,10 @@ static void activate(const Tile *t)
         send_cmd(is(t, "button") ? "button/press" : "input_button/press", &e, 1, 1, 1, 1, 0);
     else if (is_trigger(t))
         send_cmd("homeassistant/turn_on", &e, 1, 1, is(t, "scene") ? 4 : 1.5, 4, 0);
-    else if (t->flags & TF_ONLY_ON)
-        send_cmd("homeassistant/turn_on", &e, 1, 1, slow ? 3 : 0, slow ? 60 : 10, slow);
+    else if (t->flags & TF_ONLY_ON) {
+        if (!send_cmd("homeassistant/turn_on", &e, 1, 1, slow ? 3 : 0, slow ? 60 : 10, slow))
+            select_only(t, slow ? 60 : 10);
+    }
     else
         send_cmd(on ? "homeassistant/turn_off" : "homeassistant/turn_on", &e, 1, !on,
                  slow ? 3 : 0, slow ? 60 : 10, slow);
