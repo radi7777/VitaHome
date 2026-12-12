@@ -1,0 +1,6 @@
+build/
+host/out/
+config.txt
+meine/
+__pycache__/
+.DS_Store

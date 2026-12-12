@@ -1,0 +1,94 @@
+# id | Name | Raum | Klasse | Einheit | Zustand | a | b
+climate.wohnzimmer|Wohnzimmer|Wohnzimmer|||auto|21.0|16
+sensor.wohnzimmer_carbon_dioxide|Wohnzimmer Carbon dioxide|Wohnzimmer|carbon_dioxide|ppm|1180
+sensor.wohnzimmer_temperature|Wohnzimmer Temperature|Wohnzimmer|temperature|°C|21.0
+sensor.wohnzimmer_humidity|Wohnzimmer Humidity|Wohnzimmer|humidity|%|50
+light.tisch|Tisch|Wohnzimmer|||off
+light.kugel|Kugel|Wohnzimmer|||off
+light.ambient|Ambient|Wohnzimmer|||off
+light.stehlampe|Stehlampe|Wohnzimmer|||off
+light.smart_switch_1_dnd|LED Beamer Dnd|Wohnzimmer|||off
+switch.led_outlet|LED Outlet|Wohnzimmer|outlet||unavailable
+switch.xmas_outlet|Xmas Outlet|Wohnzimmer|outlet||off
+scene.wohnzimmer_besinnlich|Wohnzimmer Besinnlich|Wohnzimmer|||unknown
+media_player.av_receiver|AV-Receiver|Wohnzimmer|receiver||off
+switch.beamer|Beamer||||off
+switch.playstation|PlayStation||||off
+switch.youtube|YouTube||||off
+climate.kuche|Küche|Küche|||auto|21.0|20
+light.kuche_klein|Küche klein|Küche|||off
+switch.spulmaschine|Spülmaschine|Küche|outlet||on
+binary_sensor.kuche_fenster_links|Küche Fenster Links Küche Fenster Links|Küche|door||off
+binary_sensor.kuche_fenster_rechts|Küche Fenster Rechts Küche Fenster Rechts|Küche|door||on
+climate.schlafzimmer|Schlafzimmer|Schlafzimmer|||auto|21.0|20
+sensor.schlafzimmer_carbon_dioxide|Schlafzimmer Carbon dioxide|Schlafzimmer|carbon_dioxide|ppm|700
+sensor.schlafzimmer_temperature|Schlafzimmer Temperature|Schlafzimmer|temperature|°C|21.0
+sensor.schlafzimmer_humidity|Schlafzimmer Humidity|Schlafzimmer|humidity|%|50
+cover.rollo_schlafzimmer|Rollo Schlafzimmer|Schlafzimmer|shutter||closed|0
+binary_sensor.schlafzimmer_fenster_links|Schlafzimmer Fenster Links Schlafzimmer Fenster Links|Schlafzimmer|door||off
+binary_sensor.schlafzimmer_fenster_rechts|Schlafzimmer Fenster Rechts Schlafzimmer Fenster Rechts|Schlafzimmer|door||off
+switch.bett_steckdose_1|Bett Steckdose 1|Schlafzimmer|outlet||off
+switch.bett_steckdose_2|Bett Steckdose 2|Schlafzimmer|outlet||on
+switch.bett_steckdose_3|Bett Steckdose 3|Schlafzimmer|outlet||off
+switch.bett_steckdose_4|Bett Steckdose 4|Schlafzimmer|outlet||on
+climate.bad|Bad|Bad|||auto|21.0|20
+sensor.bad_temperatur|Bad Temperatur|Bad|temperature|°C|21.0
+sensor.bad_feuchte|Bad Luftfeuchtigkeit|Bad|humidity|%|50
+binary_sensor.bad_fenster|Bad Fenster|Bad|door||off
+climate.buro|Büro|Büro|||auto|21.0|20
+sensor.buro_temperatur|Büro Temperatur|Büro|temperature|°C|21.0
+sensor.buro_feuchte|Büro Luftfeuchtigkeit|Büro|humidity|%|50
+binary_sensor.buro_fenster|Büro Fenster|Büro|door||off
+switch.buro_decke|Büro Decke|Büro|||off
+light.buro_backlight|Büro Licht Backlight|Büro|||off
+fan.klimaanlage|Klimaanlage|Büro|||off
+switch.buro_strom|Büro Strom|Büro|outlet||on
+lock.haustur|Haustür|Flur|||locked
+binary_sensor.haustur_kontakt|Haustüre|Flur|door||off
+climate.flur|Flur|Flur|||auto|21.0|20
+light.treppe|Treppe|Treppe|||off
+sensor.outdoor_temperature|Outdoor Temperature|Garten|temperature|°C|12.0
+sensor.outdoor_humidity|Outdoor Humidity|Garten|humidity|%|50
+binary_sensor.garten_motion|Garten Motion|Garten|motion||off
+switch.garten_camera_motion_detection|Garten Camera motion detection|Garten|switch||on
+sensor.keller_temperatur|Waschküche Temperatur|Keller|temperature|°C|21.0
+sensor.keller_feuchte|Waschküche Luftfeuchtigkeit|Keller|humidity|%|50
+binary_sensor.keller_tur|Keller Tür|Keller|door||off
+switch.waschmaschine|Waschmaschine|Keller|outlet||on
+switch.keller_retro|Retro Plug|Keller|outlet||off
+switch.server|Server|Keller|outlet||on
+sensor.server_power|Server Power|Keller|power|W|60
+sensor.keller_retro_power|Retro Plug Power|Keller|power|W|0.0
+sensor.waschmaschine_power|Waschmaschine Power|Keller|power|W|0.0
+sensor.system_monitor_processor_use|System Monitor Processor use|System||%|5
+sensor.system_monitor_memory_usage|Memory Usage|System||%|31.2
+sensor.system_monitor_disk_usage|Disk Usage|System||%|25.4
+sensor.internet_ping|Internet Ping|System|duration|ms|22.572
+switch.adguard_home_protection|AdGuard Home Protection|System|||on
+sensor.adguard_home_dns_queries|AdGuard Home DNS queries|System||queries|48200
+sensor.adguard_home_dns_queries_blocked_ratio|AdGuard Home DNS queries blocked ratio|System||%|7.38191814529307
+switch.gaste_wlan|Gäste-WLAN||||off
+sensor.repeater_temperatur|Repeater CPU|Wohnzimmer|temperature|°C|48
+sensor.hausverbrauch|Hausverbrauch (Echtzeit)||power|W|420
+sensor.solar_leistung|Solar Gesamtleistung||power|W|1250
+sensor.netz_leistung|Netz Leistung||power|W|-310
+sensor.batterie_1|Batterie 1||battery|%|55
+sensor.batterie_2|Batterie 2||battery|%|80
+sensor.batterie_laden_gesamt|Batterie laden gesamt||power|W|520
+sensor.batterie_entladen_gesamt|Batterie entladen gesamt||power|W|0.0
+sensor.batterie_energie_gesamt|Batterie Energie gesamt||energy_storage|Wh|1800
+sensor.tag_home_usage|Daily home usage||energy|kWh|8.4
+sensor.tag_solar_yield|Daily solar yield||energy|kWh|6.2
+sensor.strom_kosten_monat|Strom Kosten Monat||monetary|€|42.5
+sensor.strom_kosten_jahr|Strom Kosten Jahr||monetary|€|510
+sensor.gas_jahr|Gas Jahr||gas|m³|600
+sensor.gas_kosten_monat|Gas Kosten Monat||monetary|€|55
+sensor.gas_kosten_jahr|Gas Kosten Jahr||monetary|€|660
+sensor.gas_abweichung_vom_plan|Gas Abweichung vom Plan|||%|-5
+light.backlight|Backlight|Wohnzimmer|||off
+light.led_baum|LED Baum|Wohnzimmer|||off
+light.led_vorne|LED Vorne|Wohnzimmer|||off
+scene.relax|Relax|Wohnzimmer|||unknown
+scene.tv|TV|Wohnzimmer|||unknown
+scene.essen|Essen|Wohnzimmer|||unknown
+scene.hell|Hell|Wohnzimmer|||unknown

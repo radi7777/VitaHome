@@ -1,0 +1,63 @@
+# VitaHome
+
+Home-Assistant-Dashboards für die PS Vita: Lampen, Rollos, Steckdosen, Heizung
+und Messwerte, bedienbar per Touch oder Tasten.
+
+![Wohnzimmer](docs/wohnzimmer.png)
+
+| | |
+|---|---|
+| ![Schlafzimmer](docs/schlafzimmer.png) | ![Energie](docs/energie.png) |
+
+*Bilder aus der Testumgebung mit erfundenen Geräten und Werten.*
+
+## Funktionen
+- Ein Dashboard pro Raum, Wechsel durch Wischen oder mit L/R
+- Liest Geräte und Räume aus Home Assistant und legt daraus Dashboards an
+- Dashboards und Kacheln direkt auf der Vita bearbeiten
+- Zugangsdaten per Bildschirmtastatur oder am Handy/PC im Browser eingeben
+- Nachfrage vor dem Schalten, pro Kachel einstellbar
+
+## Voraussetzungen
+- PS Vita mit HENkaku/Ensō und VitaShell (getestet mit Firmware 3.65)
+- Home Assistant, im WLAN erreichbar, und ein langlebiges Zugriffstoken
+  (Home Assistant → Profil → Sicherheit)
+
+## Installieren
+`VitaHome.vpk` auf die Vita kopieren und in VitaShell installieren. Beim ersten
+Start führt die App durch die Einrichtung, später geht alles über das Zahnrad.
+Gespeichert wird in `ux0:data/VitaHome/` (`config.txt`, `dashboards.txt`).
+
+## Stand
+Frühe Version. Bisher nur gegen das mitgelieferte Test-Home-Assistant geprüft;
+HTTPS ist ungetestet. Die Oberfläche gibt es nur auf Deutsch.
+
+**Sicherheit:** Das Token liegt unverschlüsselt auf der Speicherkarte, und die
+Eingabe per Browser läuft über einfaches HTTP. Beides nur im eigenen WLAN nutzen.
+
+## Bauen
+Braucht [VitaSDK](https://vitasdk.org) und CMake.
+
+    export VITASDK=$HOME/vitasdk PATH=$HOME/vitasdk/bin:$PATH
+    cmake -S . -B build && cmake --build build      # build/VitaHome.vpk
+
+`host/run.sh` testet Oberfläche und Netzwerk am Mac und legt Bilder in `host/out/`
+ab. `tools/make_assets.py` erzeugt Symbole und LiveArea-Bilder.
+
+## Test-Home-Assistant
+    python3 host/mock_ha.py 18123 <IP des Rechners>     # in der App: token = test
+
+Dazu passend: `beispiel/dashboards.txt`.
+
+## Aufbau
+- `src/ha.c` Netzwerk-Thread: Abfrage per `/api/template`, Dienste, Gerätekatalog
+- `src/dash.c` Datenmodell, Datei, Dashboards aus Räumen erzeugen
+- `src/ui.c` Dashboards: Layout, Wischen, Zustände, Schalten
+- `src/menu.c` Einstellungen und Editor, `src/websetup.c` Eingabe per Browser
+- `src/draw.c` Grundformen, `src/gfx_vita.c` / `host/gfx_host.c` Zeichenschicht
+- `src/main.c`, `src/platform_vita.c` Touch, Tasten, Tastatur, Akku, WLAN
+
+## Fremde Bestandteile
+Schrift [Inter](https://rsms.me/inter/) (SIL OFL 1.1, siehe `fonts/LICENSE-Inter.txt`),
+Symbole [Material Design Icons](https://pictogrammers.com) (Apache 2.0).
+Kein offizielles Projekt von Home Assistant oder Sony.
