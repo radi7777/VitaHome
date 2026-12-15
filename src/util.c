@@ -49,12 +49,12 @@ static int number(const char **s, int max)
 
 int ip_address(const char *in, char *out, size_t size)
 {
-    int ip[4], port = 0, https = 0;
+    int ip[4], port = 0;
     char b[40];
 
     while (isspace((unsigned char)*in)) in++;
+    if (!strncasecmp(in, "https:", 6)) return IP_HTTPS;
     if (!strncasecmp(in, "http://", 7)) in += 7;
-    else if (!strncasecmp(in, "https://", 8)) { in += 8; https = 1; }
     for (int i = 0; i < 4; i++) {
         if (i && *in++ != '.') return -1;
         if ((ip[i] = number(&in, 255)) < 0) return -1;
@@ -66,8 +66,8 @@ int ip_address(const char *in, char *out, size_t size)
     }
     while (isspace((unsigned char)*in)) in++;
     if (*in && *in != '/') return -1;
-    if (!port) port = https ? 443 : 8123;
-    snprintf(b, sizeof(b), "%s%d.%d.%d.%d:%d", https ? "https://" : "", ip[0], ip[1], ip[2], ip[3], port);
+    if (!port) port = 8123;
+    snprintf(b, sizeof(b), "%d.%d.%d.%d:%d", ip[0], ip[1], ip[2], ip[3], port);
     if (strlen(b) >= size) return -1;
     strcpy(out, b);
     return 0;

@@ -56,7 +56,7 @@ int main(int argc, char **argv)
         static const struct { const char *in, *out; } t[] = {
             { "192.168.1.20", "192.168.1.20:8123" }, { " 192.168.1.10:8123 ", "192.168.1.10:8123" },
             { "http://192.168.1.10:8123/", "192.168.1.10:8123" }, { "HTTP://10.0.0.2:80/lovelace/0", "10.0.0.2:80" },
-            { "https://10.0.0.2", "https://10.0.0.2:443" }, { "http://homeassistant.local:8123/", NULL },
+            { "https://10.0.0.2", NULL }, { "HTTPS://ha.example.org:8123", NULL }, { "http://homeassistant.local:8123/", NULL },
             { "homeassistant", NULL }, { "", NULL }, { "192.168.1", NULL }, { "192.168.1.256", NULL },
             { "192.168.1.10.5", NULL }, { "192.168.1.10:", NULL }, { "192.168.1.10:99999", NULL },
             { "192.168.1.10:0", NULL }, { "192.168.1.10abc", NULL }, { "0.0.0.0", NULL }, { "99999999999.1.1.1", NULL },
@@ -69,12 +69,14 @@ int main(int argc, char **argv)
         }
     }
 
+    { char o[40]; check("https eigens gemeldet", ip_address(" https://10.0.0.2", o, 40) == IP_HTTPS && ip_address("ha.local", o, 40) != IP_HTTPS); }
     puts("-- Erster Start eines neuen Nutzers");
     check("keine Dashboards", dash_load(dp) < 0);
     menu_init(cfg, dp); ui_reload(); menu_open(); frames(.3);
     shot("neu-1-willkommen");
     host_input = "homeassistant.local:8123"; row(0); shot("neu-1b-nur-ip");
     { Config c; check("Tastatur: Name abgelehnt", config_load(cfg, &c) || !c.host[0]); }
+    host_input = "https://192.168.1.10:8123"; row(0); shot("neu-1c-https");
     host_input = " 127.0.0.1:18123 "; row(0);
     host_input = "falsch"; row(1); frames(.6);
     check("falsches Token erkannt", m.conn == CONN_ERROR && strstr(m.error, "Token"));
@@ -83,6 +85,8 @@ int main(int argc, char **argv)
     check("Webseite: falscher Code abgelehnt", !system(cmd));
     snprintf(cmd, sizeof(cmd), "curl -s --data-urlencode code=%s --data-urlencode host=http://homeassistant.local:8123/ --data-urlencode token=test http://127.0.0.1:8080/ | grep -q 'class=m>Bitte die IP-Adresse'", web_code());
     check("Webseite: Name abgelehnt", !system(cmd));
+    snprintf(cmd, sizeof(cmd), "curl -s --data-urlencode code=%s --data-urlencode host=https://192.168.1.10:8123 --data-urlencode token=test http://127.0.0.1:8080/ | grep -q 'class=m>https:// geht noch nicht'", web_code());
+    check("Webseite: https abgelehnt", !system(cmd));
     check("Webseite: Formular vollstaendig", !system("curl -s http://127.0.0.1:8080/ | tee host/out/form.html | grep -q '</button></form>'"));
     snprintf(cmd, sizeof(cmd), "curl -s --data-urlencode code=%s --data-urlencode host=127.0.0.1:18123 --data-urlencode token=test http://127.0.0.1:8080/ | grep -q Gesendet", web_code());
     check("Webseite: Token angenommen", !system(cmd));

@@ -155,6 +155,7 @@ static int post(const char *path, const char *body, char *resp, long secs,
         snprintf(err, errsize, "%s",
                  rc == CURLE_OPERATION_TIMEDOUT ? T("Home Assistant antwortet nicht") :
                  rc == CURLE_COULDNT_CONNECT    ? T("Home Assistant nicht erreichbar") :
+                 rc == CURLE_SSL_CACERT_BADFILE ? T("https:// geht noch nicht, bitte http://") :
                  rc == CURLE_COULDNT_RESOLVE_HOST ? T("Adresse nicht gefunden") :
                  curl_easy_strerror(rc));
         return -1;

@@ -202,8 +202,10 @@ static void answered(const char *s)
     if (asking == ASK_HOST || asking == ASK_TOKEN) {
         no_spaces(b);
         if (asking == ASK_HOST) {
-            if (ip_address(b, cfg.host, sizeof(cfg.host))) {
-                ui_say(T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), AMBER);
+            int bad = ip_address(b, cfg.host, sizeof(cfg.host));
+            if (bad) {
+                ui_say(bad == IP_HTTPS ? T("https:// geht noch nicht, bitte http:// nehmen, z. B. 192.168.1.10:8123")
+                                       : T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), AMBER);
                 return;
             }
         } else if (*b) copy_text(cfg.token, sizeof(cfg.token), b);
@@ -393,7 +395,7 @@ static void scr_main(void)
     standby_row();
     note(T("Wischen oder L / R: Dashboard wechseln     START: Einstellungen     X: schalten"));
     note(T("Rollos und Heizung mit Tasten: Dreieck auf/wärmer, Quadrat zu/kälter"));
-    note("VitaHome 1.3.4");
+    note("VitaHome 1.3.5");
 }
 
 static void scr_conn(void)

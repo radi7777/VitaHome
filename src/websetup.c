@@ -83,7 +83,7 @@ static void page(int s, const char *msg, int ok)
         "</p><form method=post>%s<input name=code inputmode=numeric autocomplete=off "
         "required>%s<input name=host required autocapitalize=off autocorrect=off "
         "placeholder='192.168.1.10:8123' title='%s' "
-        "pattern='\\s*([Hh][Tt][Tt][Pp][Ss]?://)?[0-9]{1,3}([.][0-9]{1,3}){3}(:[0-9]{1,5})?(/.*)?\\s*'>"
+        "pattern='\\s*([Hh][Tt][Tt][Pp][Ss]:.*|([Hh][Tt][Tt][Pp]://)?[0-9]{1,3}([.][0-9]{1,3}){3}(:[0-9]{1,5})?(/.*)?)\\s*'>"
         "%s<textarea name=token rows=5 required></textarea><small>%s</small>"
         "<p><button>%s</button></form>",
         T("Code auf der Vita"), T("IP-Adresse von Home Assistant"),
@@ -102,6 +102,7 @@ static void serve(int s)
     char *body = NULL;
     Config c;
     char cd[16];
+    int bad;
 
     while (n < sizeof(buf) - 1 && readable(s, 3000)) {
         ssize_t r = recv(s, buf + n, sizeof(buf) - 1 - n, 0);
@@ -126,7 +127,12 @@ static void serve(int s)
     if (wrong >= MAX_WRONG) { page(s, T("Zu viele Versuche. Bitte auf der Vita neu öffnen."), 1); return; }
     if (strcmp(cd, code)) { wrong++; page(s, T("Der Code stimmt nicht."), 0); return; }
     if (!c.host[0] || !c.token[0]) { page(s, T("Adresse und Token werden gebraucht."), 0); return; }
-    if (ip_address(c.host, c.host, sizeof(c.host))) { page(s, T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), 0); return; }
+    bad = ip_address(c.host, c.host, sizeof(c.host));
+    if (bad) {
+        page(s, bad == IP_HTTPS ? T("https:// geht noch nicht, bitte http:// nehmen, z. B. 192.168.1.10:8123")
+                                : T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), 0);
+        return;
+    }
     pthread_mutex_lock(&lock);
     conf = c;
     have_new = 1;
