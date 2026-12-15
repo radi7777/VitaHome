@@ -25,13 +25,17 @@ enum { GC_GREEN, GC_AMBER, GC_RED, GC_CYAN, GC_COUNT };
 
 typedef struct {
     char id[96];
+    /* Auswahl (input_select): Tippen setzt id auf opt. Aktiv ist die Kachel, wenn
+     * das Geraet sid auf sopt steht - ohne sid, wenn id selbst auf opt steht.
+     * Datei: input_select.tablet=T1 @ input_select.aktive_szene=Relax */
+    char opt[40], sid[96], sopt[40];
     char name[40];                /* leer = Name aus Home Assistant */
     short icon;                   /* -1 = passend zum Geraet */
     unsigned char size, flags;
     /* Anzeigeinstrument: gn Farbabschnitte zwischen den Grenzen g[0..gn], 0 = keins */
     unsigned char gn, gc[3];      /* Farben: GC_... */
     float g[4];
-    short ent;                    /* Index in Model.e, -1 = keiner */
+    short ent, sent;              /* Index von id und sid in Model.e, -1 = keiner */
 } Tile;
 
 typedef struct { char title[32]; int n; Tile t[MAX_TILES]; } Group;

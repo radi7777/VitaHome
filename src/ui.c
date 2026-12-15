@@ -12,13 +12,15 @@
 #define TOP      134
 #define CELL_H   89
 #define GAP      10
+#define ROW_P    (CELL_H + GAP + 1)
+#define HEAD_H   32              /* Platz fuer die Ueberschrift einer gestapelten Gruppe */
 #define COLS     4               /* Spalten je Bildschirm, jede 2x4 Zellen */
 #define COLGAP   16
 #define MAX_SCR  96
 #define MAX_ITEMS (MAX_PAGES * MAX_GROUPS * MAX_TILES)
 
 typedef struct { Tile *t; short scr, x, y, w, h; } Item;
-typedef struct { short scr, x; const char *s; } Head;
+typedef struct { short scr, x, y; const char *s; } Head;
 static Item items[MAX_ITEMS];
 static Head heads[MAX_PAGES * MAX_GROUPS];
 static int nitems, nheads, nscr;
@@ -57,19 +59,25 @@ static int ncols_on(int scr, int total)
     return left < per ? left : per;
 }
 
+/* Mehrere Kacheln teilen sich ein Auswahl-Geraet, deshalb nicht ueber pend:
+ * bis HA antwortet, gilt die zuletzt getippte als aktiv. */
+static const Tile *sel;
+static double sel_until;
+
 static void layout_page(int pi)
 {
     Page *p = &dash.p[pi];
     static struct { short col, cx, cy; } at[MAX_GROUPS][MAX_TILES];
-    short gcol[MAX_GROUPS];
+    short gcol[MAX_GROUPS], gy[MAX_GROUPS], gcols[MAX_GROUPS], grows[MAX_GROUPS];
     int col = 0, total, scrs, per;
 
     /* Erst Zellen vergeben: in jeder Gruppe an die erste freie Stelle. */
     for (int g = 0; g < p->n; g++) {
         unsigned char used[MAX_TILES + 1][4][2];
-        int last = 0;
+        int last = 0, rows = 0;
         memset(used, 0, sizeof(used));
         gcol[g] = (short)col;
+        gy[g] = 0;
         for (int k = 0; k < p->g[g].n; k++) {
             int sz = p->g[g].t[k].size, w = sz & 1 ? 2 : 1, h = sz >= SZ_T ? 2 : 1, done = 0;
             for (int c = 0; c <= MAX_TILES && !done; c++)
@@ -81,14 +89,42 @@ static void layout_page(int pi)
                         if (!free_) continue;
                         for (int j = 0; j < h; j++)
                             for (int i = 0; i < w; i++) used[c][y + j][x + i] = 1;
-                        at[g][k].col = (short)(col + c);
+                        at[g][k].col = (short)c;
                         at[g][k].cx = (short)x;
                         at[g][k].cy = (short)y;
                         if (c > last) last = c;
+                        if (y + h > rows) rows = y + h;
                         done = 1;
                     }
         }
+        gcols[g] = (short)(last + 1);
+        grows[g] = (short)rows;
         col += last + 1;
+    }
+    /* Passt nicht alles auf einen Bildschirm: kleine Gruppen untereinander, sofern
+     * das einen Bildschirm spart. Die freie vierte Zeile gibt Platz fuer die Ueberschriften. */
+    if (col > COLS) {
+        short ncol[MAX_GROUPS], ny[MAX_GROUPS];
+        int c = 0, rows = 4, heads_ = 0;
+        for (int g = 0; g < p->n; g++) {
+            if (g && gcols[g] == 1 && gcols[g - 1] == 1 && rows + grows[g] <= 3) {
+                heads_++;
+                ncol[g] = (short)(c - 1);
+                ny[g] = (short)(rows * ROW_P + heads_ * HEAD_H);
+                rows += grows[g];
+            } else {
+                ncol[g] = (short)c;
+                ny[g] = 0;
+                c += gcols[g];
+                rows = grows[g];
+                heads_ = 0;
+            }
+        }
+        if ((c + COLS - 1) / COLS < (col + COLS - 1) / COLS) {
+            memcpy(gcol, ncol, sizeof(gcol));
+            memcpy(gy, ny, sizeof(gy));
+            col = c;
+        }
     }
     total = col ? col : 1;
     scrs = (total + COLS - 1) / COLS;
@@ -105,17 +141,18 @@ static void layout_page(int pi)
                 Head *h = &heads[nheads++];
                 h->scr = (short)nscr;
                 h->x = (short)(x0 + (gcol[g] - s * per) * (cw + COLGAP));
+                h->y = (short)(TOP - 15 + gy[g]);
                 h->s = dash_group_title(&p->g[g]);
             }
             for (int k = 0; k < p->g[g].n; k++) {
-                int c = at[g][k].col - s * per, sz = p->g[g].t[k].size;
+                int c = gcol[g] + at[g][k].col - s * per, sz = p->g[g].t[k].size;
                 Item *it;
                 if (c < 0 || c >= n) continue;
                 it = &items[nitems++];
                 it->t = &p->g[g].t[k];
                 it->scr = (short)nscr;
                 it->x = (short)(x0 + c * (cw + COLGAP) + at[g][k].cx * (sw + GAP));
-                it->y = (short)(TOP + at[g][k].cy * (CELL_H + GAP + 1));
+                it->y = (short)(TOP + gy[g] + at[g][k].cy * ROW_P);
                 it->w = (short)(sz & 1 ? cw : sw);
                 it->h = (short)(sz >= SZ_T ? CELL_H * 2 + GAP + 1 : CELL_H);
             }
@@ -131,6 +168,7 @@ void ui_reload(void)
     memset(pend, 0, sizeof(pend));
     memset(temp, 0, sizeof(temp));
     confirm_tile = NULL;
+    sel = NULL;
     for (int i = 0; i < dash.n; i++) layout_page(i);
     scr_first[nscr] = (short)nitems;
     shown_vis = -1;
@@ -139,6 +177,7 @@ void ui_reload(void)
     ui_goto_page(page);
 }
 
+int ui_screens(void) { return nscr; }
 int ui_page(void) { return nscr && target < nscr ? scr_page[target] : 0; }
 
 static void go(int s)
@@ -167,9 +206,12 @@ static void update_visible(void)
     p = &dash.p[shown_vis];
     for (int g = 0; g < p->n; g++)
         for (int k = 0; k < p->g[g].n; k++) {
-            int e = p->g[g].t[k].ent, dup = 0;
-            for (int i = 0; i < n; i++) dup |= idx[i] == e;
-            if (e >= 0 && !dup) idx[n++] = e;
+            const int both[] = { p->g[g].t[k].ent, p->g[g].t[k].sent };
+            for (int j = 0; j < 2; j++) {
+                int e = both[j], dup = 0;
+                for (int i = 0; i < n; i++) dup |= idx[i] == e;
+                if (e >= 0 && !dup) idx[n++] = e;
+            }
         }
     ha_set_visible(idx, n);
 }
@@ -188,6 +230,12 @@ static int available(const Tile *t)
     return strcmp(e->state, "unknown") || is(t, "scene") || is(t, "button") || is(t, "input_button");
 }
 
+static int opt_on(const Tile *t)
+{
+    int e = t->sid[0] ? t->sent : t->ent;
+    return e >= 0 && e < cur.n && !strcmp(cur.e[e].state, t->sid[0] ? t->sopt : t->opt);
+}
+
 static int raw_on(const Tile *t)
 {
     const char *s = ent(t) ? ent(t)->state : "";
@@ -200,6 +248,7 @@ static int raw_on(const Tile *t)
 
 static int is_on(const Tile *t)
 {
+    if (t->opt[0]) return sel && !strcmp(sel->id, t->id) ? sel == t : available(t) && opt_on(t);
     if (t->ent >= 0 && pend[t->ent].active) return pend[t->ent].want;
     return available(t) && raw_on(t);
 }
@@ -290,6 +339,13 @@ static const char *tile_name(const Tile *t)
 static void update_pending(void)
 {
     double t = mono_now();
+    if (sel && opt_on(sel)) sel = NULL;
+    if (sel && t > sel_until) {
+        char b[128];
+        snprintf(b, sizeof(b), T("%s hat nicht reagiert"), tile_name(sel));
+        ui_say(b, RED);
+        sel = NULL;
+    }
     for (int i = 0; i < nitems; i++) {
         const Tile *x = items[i].t;
         int e = x->ent;
@@ -424,6 +480,17 @@ static void activate(const Tile *t)
             return;
         }
         confirm_tile = NULL;
+    }
+    if (t->opt[0]) {
+        char b[64];
+        snprintf(b, sizeof(b), "\"option\":\"%s\"", t->opt);
+        if (ha_call(is(t, "select") ? "select/select_option" : "input_select/select_option", &e, 1, b))
+            ui_say(T("Zu viele Befehle auf einmal"), RED);
+        else {
+            sel = t;
+            sel_until = mono_now() + 10;
+        }
+        return;
     }
     if (is(t, "lock"))
         send_cmd(on ? "lock/lock" : "lock/unlock", &e, 1, !on, 1, 20, 1);
@@ -717,7 +784,7 @@ static void draw_item(int i, int ox, const Tile *scene)
         sub = b;
         ac = n ? AMBER : SUB;
     } else {
-        sub = is(t, "scene") && ok ? (on ? T("Aktiv") : T("Aus")) : state_text(t, b, sizeof(b));
+        sub = (is(t, "scene") || t->opt[0]) && ok ? (on ? T("Aktiv") : T("Aus")) : state_text(t, b, sizeof(b));
         ac = accent_of(t);
     }
     lit = on || sensor || (is(t, "climate") && ok) || (is(t, "lock") && ok);
@@ -733,7 +800,7 @@ static void draw_item(int i, int ox, const Tile *scene)
     }
     ic = t->icon >= 0 ? t->icon : icon_for_device(t->id, e ? e->dclass : "", on);
 
-    if (on && (is_toggle(t) || is(t, "scene")) && !is(t, "lock") && t->size != SZ_L) {
+    if (on && (is_toggle(t) || is(t, "scene") || t->opt[0]) && !is(t, "lock") && t->size != SZ_L) {
         if (ac == AMBER) {
             d_glow(x, y, w, h, ALPHA(AMBER, 46));
             fill = RGBA(58, 42, 20, 255);
@@ -828,9 +895,12 @@ static void header(const SysInfo *s)
     time_t t;
     struct tm tm;
     int scr = (int)(pos + .5f), right = 790, dots = nscr > 16 ? 16 : nscr;
+    int part = 0, parts = 0;
 
     if (scr < 0) scr = 0;
     if (scr > nscr - 1) scr = nscr - 1;
+    for (int i = 0; i < nscr; i++)          /* ein Dashboard ueber mehrere Bildschirme */
+        if (scr_page[i] == scr_page[scr]) { parts++; part += i <= scr; }
     gfx_fill(0, 0, SCREEN_W, 84, HEAD);
     gfx_fill(0, 84, SCREEN_W, 1, BORDER);
     if (nscr) {
@@ -842,6 +912,10 @@ static void header(const SysInfo *s)
         gfx_text(F_BOLD, 22, 66, 42, WHITE, "VitaHome");
     }
     if (cur.conn == CONN_ERROR) d_text(F_MEDIUM, 14, 66, 63, 0, 290, RED, cur.error);
+    else if (cur.conn == CONN_OK && parts > 1) {
+        snprintf(b, sizeof(b), T("Seite %d von %d"), part, parts);
+        gfx_text(F_REGULAR, 14, 66, 63, SUB, b);
+    }
     else gfx_text(F_REGULAR, 14, 66, 63, SUB, cur.conn == CONN_OK ? "Dashboard" :
                   cur.conn == CONN_SETUP ? T("Nicht eingerichtet") : T("Verbinde …"));
 
@@ -900,6 +974,7 @@ void ui_draw(const Model *m, const SysInfo *s)
     if (cur.cmd_failed != seen_failed) {
         char b[128];
         seen_failed = cur.cmd_failed;
+        sel = NULL;
         memset(pend, 0, sizeof(pend));
         memset(temp, 0, sizeof(temp));
         snprintf(b, sizeof(b), T("Nicht geschaltet: %s"), cur.cmd_error);
@@ -922,7 +997,7 @@ void ui_draw(const Model *m, const SysInfo *s)
                 if (heads[i].scr == scr) {
                     char b[40];
                     upper(b, sizeof(b), heads[i].s);
-                    gfx_text(F_MEDIUM, 14, heads[i].x + ox, 119, SUB, b);
+                    gfx_text(F_MEDIUM, 14, heads[i].x + ox, heads[i].y, SUB, b);
                 }
             for (int i = scr_first[scr]; i < scr_first[scr + 1]; i++) draw_item(i, ox, scene);
         }

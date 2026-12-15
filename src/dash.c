@@ -29,6 +29,39 @@ static int id_ok(const char *s)
     return dot == 1;
 }
 
+static int is_select(const char *id) { return in_domain(id, "input_select") || in_domain(id, "select"); }
+
+/* "geraet=Option" zerlegen. Die Option landet in JSON. 0 = ok */
+static int option(char *s, char *id, size_t isize, char *opt, size_t osize)
+{
+    char *o = strchr(s, '=');
+    if (o) *o++ = 0;
+    s = trim(s);
+    if (!id_ok(s) || !strchr(s, '.') || strlen(s) >= isize || !o) return -1;
+    o = trim(o);
+    if (!*o || strlen(o) >= osize) return -1;
+    if (strpbrk(o, "\"\\")) return -1;
+    for (char *p = o; *p; p++) if ((unsigned char)*p < ' ') return -1;
+    strcpy(id, s);
+    strcpy(opt, o);
+    return 0;
+}
+
+/* Erstes Feld einer Kachel. 0 = ok */
+static int tile_id(Tile *t, char *s)
+{
+    char *at;
+    if (!strchr(s, '=')) {
+        if (!id_ok(s) || strlen(s) >= sizeof(t->id)) return -1;
+        strcpy(t->id, s);
+        return 0;
+    }
+    at = strstr(s, " @ ");
+    if (at) *at = 0;
+    if (option(s, t->id, sizeof(t->id), t->opt, sizeof(t->opt)) || !is_select(t->id)) return -1;
+    return at ? option(at + 3, t->sid, sizeof(t->sid), t->sopt, sizeof(t->sopt)) : 0;
+}
+
 int in_domain(const char *id, const char *d)
 {
     size_t n = strlen(d);
@@ -91,7 +124,7 @@ int icon_for_device(const char *id, const char *dc, int on)
     if (in_domain(id, "climate")) return IC_RADIATOR;
     if (in_domain(id, "fan")) return IC_FAN;
     if (in_domain(id, "lock")) return on ? IC_LOCK_OPEN_VARIANT : IC_LOCK;
-    if (in_domain(id, "scene")) return IC_PALETTE;
+    if (in_domain(id, "scene") || is_select(id)) return IC_PALETTE;
     if (in_domain(id, "script")) return IC_SCRIPT_TEXT;
     if (in_domain(id, "media_player")) return IC_SPEAKER;
     if (in_domain(id, "button") || in_domain(id, "input_button")) return IC_GESTURE_TAP_BUTTON;
@@ -155,10 +188,10 @@ int dash_load(const char *path)
         } else if (!strcmp(k, "group") && p && p->n < MAX_GROUPS) {
             g = &p->g[p->n++];
             copy_text(g->title, sizeof(g->title), a[0]);
-        } else if (!strcmp(k, "tile") && g && g->n < MAX_TILES &&
-                   id_ok(a[0]) && strlen(a[0]) < sizeof(g->t[0].id)) {
-            Tile *t = &g->t[g->n++];
-            strcpy(t->id, a[0]);
+        } else if (!strcmp(k, "tile") && g && g->n < MAX_TILES) {
+            Tile *t = &g->t[g->n];
+            if (tile_id(t, a[0])) { memset(t, 0, sizeof(*t)); continue; }
+            g->n++;
             copy_text(t->name, sizeof(t->name), a[1]);
             t->icon = *a[2] ? (short)icon_by_name(a[2]) : -1;
             for (int i = 0; i < SZ_COUNT; i++) if (!strcmp(a[3], size_name[i])) t->size = i;
@@ -186,6 +219,7 @@ int dash_save(const char *path)
     if (!f) return -1;
     fprintf(f, "# VitaHome - Dashboards\n"
                "# tile = entity | name | icon | S W T L | confirm,confirm_off,slow,only_on,readonly | gauge\n"
+               "# entity: input_select.x=Option @ input_select.y=Option (sets x, active while y matches)\n"
                "# gauge = 0 red 20 amber 50 green 100\n");
     for (int i = 0; i < dash.n; i++) {
         Page *p = &dash.p[i];
@@ -195,7 +229,10 @@ int dash_save(const char *path)
             for (int k = 0; k < p->g[j].n; k++) {
                 Tile *t = &p->g[j].t[k];
                 const char *sep = "";
-                fprintf(f, "tile = %s | %s | %s | %s | ", t->id, t->name,
+                fprintf(f, "tile = %s", t->id);
+                if (t->opt[0]) fprintf(f, "=%s", t->opt);
+                if (t->sid[0]) fprintf(f, " @ %s=%s", t->sid, t->sopt);
+                fprintf(f, " | %s | %s | %s | ", t->name,
                         t->icon >= 0 ? icon_names[t->icon] : "", size_name[t->size]);
                 for (int b = 0; b < NFLAGS; b++)
                     if (t->flags & flag_name[b].bit) { fprintf(f, "%s%s", sep, flag_name[b].name); sep = ","; }
@@ -214,6 +251,18 @@ int dash_save(const char *path)
     return rename(tmp, path) ? -1 : 0;
 }
 
+static short bind_id(char (*ids)[96], int *n, const char *id)
+{
+    int x = 0;
+    if (!strchr(id, '.')) return -1;
+    while (x < *n && strcmp(ids[x], id)) x++;
+    if (x == *n) {
+        if (*n == MAX_ENT) return -1;
+        strcpy(ids[(*n)++], id);
+    }
+    return (short)x;
+}
+
 void dash_bind(void)
 {
     static char ids[MAX_ENT][96];
@@ -223,15 +272,8 @@ void dash_bind(void)
         for (int j = 0; j < dash.p[i].n; j++)
             for (int k = 0; k < dash.p[i].g[j].n; k++) {
                 Tile *t = &dash.p[i].g[j].t[k];
-                int x = 0;
-                t->ent = -1;
-                if (!strchr(t->id, '.')) continue;
-                while (x < n && strcmp(ids[x], t->id)) x++;
-                if (x == n) {
-                    if (n == MAX_ENT) continue;
-                    strcpy(ids[n++], t->id);
-                }
-                t->ent = (short)x;
+                t->ent = bind_id(ids, &n, t->id);
+                t->sent = bind_id(ids, &n, t->sid);
             }
     ha_set_entities(ids, n);
 }
@@ -392,6 +434,8 @@ int dash_add_device(Page *p, const CatItem *c)
 /* Technische Schalter, die kaum jemand auf einem Dashboard haben will. */
 static int is_clutter(const CatItem *c)
 {
+    if (in_domain(c->id, "button") &&
+        (has(c->id, "_refresh|_reload|_reconnect|_update") || has(c->dclass, "restart|update|identify"))) return 1;
     return has(c->id, "_dnd|internet_access|config_|_identify|cpu_|apparent_|reactive_|"
                       "auto_upgrade|_restart|_reboot|_battery|_current_temperature");
 }

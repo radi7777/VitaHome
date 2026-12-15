@@ -78,13 +78,16 @@ static void page(int s, const char *msg, int ok)
         "border-box;font:inherit;padding:.7em;margin:.3em 0 1.1em;border-radius:10px;border:1px solid "
         "#303848;background:#1a202b;color:#fff}button{background:#fab828;color:#111;font-weight:600}"
         "small{color:#a0aaba}.m{color:#fab828}</style><h1>VitaHome</h1><p class=m>";
-    char b[900];
+    char b[1400];
     snprintf(b, sizeof(b),
         "</p><form method=post>%s<input name=code inputmode=numeric autocomplete=off "
-        "required>%s<input name=host required placeholder='homeassistant.local:8123'>"
+        "required>%s<input name=host required autocapitalize=off autocorrect=off "
+        "placeholder='192.168.1.10:8123' title='%s' "
+        "pattern='\\s*([Hh][Tt][Tt][Pp][Ss]?://)?[0-9]{1,3}([.][0-9]{1,3}){3}(:[0-9]{1,5})?(/.*)?\\s*'>"
         "%s<textarea name=token rows=5 required></textarea><small>%s</small>"
         "<p><button>%s</button></form>",
-        T("Code auf der Vita"), T("Adresse von Home Assistant"), T("Zugriffstoken"),
+        T("Code auf der Vita"), T("IP-Adresse von Home Assistant"),
+        T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), T("Zugriffstoken"),
         T("In Home Assistant: Profil &rarr; Sicherheit &rarr; Langlebige Zugriffstoken"),
         T("An die Vita senden"));
     send_all(s, a);
@@ -123,6 +126,7 @@ static void serve(int s)
     if (wrong >= MAX_WRONG) { page(s, T("Zu viele Versuche. Bitte auf der Vita neu öffnen."), 1); return; }
     if (strcmp(cd, code)) { wrong++; page(s, T("Der Code stimmt nicht."), 0); return; }
     if (!c.host[0] || !c.token[0]) { page(s, T("Adresse und Token werden gebraucht."), 0); return; }
+    if (ip_address(c.host, c.host, sizeof(c.host))) { page(s, T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), 0); return; }
     pthread_mutex_lock(&lock);
     conf = c;
     have_new = 1;

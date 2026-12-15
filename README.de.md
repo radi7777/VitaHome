@@ -19,7 +19,7 @@ und Messwerte, bedienbar per Touch oder Tasten.
 - Dashboards und Kacheln direkt auf der Vita bearbeiten
 - Zugangsdaten per Bildschirmtastatur oder am Handy/PC im Browser eingeben
 - Gauges mit Farbbereichen für Messwerte, z. B. Solar und Verbrauch
-- Reihenfolge der Dashboards per Ziehen ändern
+- Reihenfolge der Dashboards per Ziehen ändern, Löschen durch langes Drücken
 - Schickt die Vita im Akkubetrieb nach einstellbarer Zeit ohne Bedienung in den
   Standby (Vorgabe 5 Minuten, abschaltbar); am Strom bleibt sie wach
 - Deutsch und Englisch, Gerätenamen kommen aus Home Assistant
@@ -27,17 +27,19 @@ und Messwerte, bedienbar per Touch oder Tasten.
 
 ## Voraussetzungen
 - PS Vita mit HENkaku/Ensō und VitaShell (getestet mit Firmware 3.65)
-- Home Assistant, im WLAN erreichbar, und ein langlebiges Zugriffstoken
+- Home Assistant, im WLAN über seine IP-Adresse erreichbar (Namen wie
+  `homeassistant.local` findet die Vita nicht), und ein langlebiges Zugriffstoken
   (Home Assistant → Profil → Sicherheit)
 
 ## Installieren
-`VitaHome.vpk` auf die Vita kopieren und in VitaShell installieren. Beim ersten
+`VitaHome.vpk` aus dem [neuesten Release](https://github.com/radi7777/VitaHome/releases/latest)
+laden, auf die Vita kopieren und in VitaShell installieren. Beim ersten
 Start führt die App durch die Einrichtung, später geht alles über das Zahnrad.
 Gespeichert wird in `ux0:data/VitaHome/` (`config.txt`, `dashboards.txt`).
 
 ## Stand
-Frühe Version. Bisher nur gegen das mitgelieferte Test-Home-Assistant geprüft;
-HTTPS ist ungetestet.
+Frühe Version, getestet auf einer PS Vita mit einem echten Home Assistant.
+Home Assistant über `https://` geht noch nicht, bitte die lokale `http`-Adresse nehmen.
 
 **Sicherheit:** Das Token liegt unverschlüsselt auf der Speicherkarte, und die
 Eingabe per Browser läuft über einfaches HTTP. Beides nur im eigenen WLAN nutzen.

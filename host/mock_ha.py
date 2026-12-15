@@ -37,6 +37,12 @@ def call(dom, srv, e, d):
         up = srv == "open_cover"; setst(e, "opening" if up else "closing")
         return later(4, e, "open" if up else "closed", a="100" if up else "0")
     if srv == "set_temperature": E[e]["b"] = str(d["temperature"]); return
+    if srv == "select_option":
+        setst(e, d["option"])
+        if e == "input_select.tablet":      # wie die Automation: Szene merken, Taste zuruecksetzen
+            later(.3, "input_select.aktive_szene", {"T1": "Relax", "T2": "TV", "T3": "Essen"}.get(d["option"], "Keine"))
+            later(3, e, "Bereit")
+        return
     if dom == "lock": return setst(e, "unlocked" if srv == "unlock" else "locked")
     on = "on" if srv == "turn_on" else "off"
     if e.startswith("scene."): return setst(e, "2026")
@@ -61,7 +67,7 @@ class H(BaseHTTPRequestHandler):
                 r.append("|".join([i, str(e["ch"]), e["name"], e["unit"], e["dc"], e["a"], e["b"], "0.5" if cl else "", e["state"]]))
             return self.out(200, "\n".join(r))
         _, _, _, dom, srv = self.path.split("/")
-        print(dom + "/" + srv, d["entity_id"], d.get("temperature", ""), flush=True)
+        print(dom + "/" + srv, d["entity_id"], d.get("temperature", d.get("option", "")), flush=True)
         for e in d["entity_id"]: call(dom, srv, e, d)
         self.out(200, "[]")
     def out(self, c, t):

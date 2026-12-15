@@ -20,7 +20,7 @@
 #define ROW_H  54
 
 enum { M_MAIN, M_CONN, M_WEB, M_DASHES, M_DASH, M_AREAS, M_ICON, M_PICK_AREA, M_PICK,
-       M_TILES, M_TILE };
+       M_TILES, M_TILE, M_DELETE };
 
 static char cfg_path[128], dash_path[128];
 static Config cfg;
@@ -46,6 +46,7 @@ static double armed_until;
 /* Dashboards mit dem Finger sortieren: am Griff rechts oder nach langem Druck */
 #define FIRST_DASH 2                 /* Zeilen vor dem ersten Dashboard */
 static int grab = -1, grab_y, grab_off;
+static int hold, hold_y;             /* lange gedrueckt, aber noch nicht gezogen: Loslassen = loeschen */
 static int want_cat;                 /* 1 = alle Raeume anlegen, sobald gelesen */
 
 enum { ASK_NONE, ASK_HOST, ASK_TOKEN, ASK_PAGE, ASK_NEWPAGE, ASK_TILE, ASK_GROUP, ASK_LOW, ASK_HIGH };
@@ -200,8 +201,12 @@ static void answered(const char *s)
     copy_text(b, sizeof(b), s);
     if (asking == ASK_HOST || asking == ASK_TOKEN) {
         no_spaces(b);
-        if (asking == ASK_HOST) copy_text(cfg.host, sizeof(cfg.host), b);
-        else if (*b) copy_text(cfg.token, sizeof(cfg.token), b);
+        if (asking == ASK_HOST) {
+            if (ip_address(b, cfg.host, sizeof(cfg.host))) {
+                ui_say(T("Bitte die IP-Adresse eingeben, z. B. 192.168.1.10:8123"), AMBER);
+                return;
+            }
+        } else if (*b) copy_text(cfg.token, sizeof(cfg.token), b);
         save_config();
         return;
     }
@@ -354,6 +359,23 @@ static void create_all(void)
     ui_say(made ? b : T("Keine neuen Räume gefunden"), made ? GREEN : AMBER);
 }
 
+/* Verbunden, aber noch leer: automatisch fuellen oder selbst anfangen. 1 = gewaehlt */
+static int first_dash_rows(void)
+{
+    if (conn != CONN_OK || dash.n) return 0;
+    note(T("Verbunden! Wie möchtest du anfangen?"));
+    if (row(IC_HOME, T("Dashboards automatisch aus Räumen anlegen"), NULL)) {
+        ha_catalog_request();
+        want_cat = 1;
+        return 1;
+    }
+    if (row(IC_PLUS, T("Leer anfangen und selbst zusammenstellen"), NULL)) {
+        ask(ASK_NEWPAGE, T("Name des Dashboards"), "", 30, TI_TEXT);
+        return 1;
+    }
+    return 0;
+}
+
 static void scr_main(void)
 {
     Color c;
@@ -364,16 +386,14 @@ static void scr_main(void)
     if (row_(IC_WIFI, T("Verbindung zu Home Assistant"), s, c, 0)) { enter(M_CONN); return; }
     snprintf(b, sizeof(b), "%d", dash.n);
     if (row(IC_HOME, "Dashboards", b)) { enter(M_DASHES); return; }
-    if (conn == CONN_OK && !dash.n) {
-        if (row(IC_PLUS, T("Für jeden Raum ein Dashboard anlegen"), NULL)) { ha_catalog_request(); want_cat = 1; return; }
-    }
+    if (first_dash_rows()) return;
     if (row(IC_HELP_CIRCLE_OUTLINE, T("Geräte neu einlesen"),
             ha_catalog_state() == CAT_LOADING ? T("Läuft …") : NULL)) { ha_catalog_request(); want_cat = 2; return; }
     lang_row();
     standby_row();
     note(T("Wischen oder L / R: Dashboard wechseln     START: Einstellungen     X: schalten"));
     note(T("Rollos und Heizung mit Tasten: Dreieck auf/wärmer, Quadrat zu/kälter"));
-    note("VitaHome 1.3");
+    note("VitaHome 1.3.4");
 }
 
 static void scr_conn(void)
@@ -384,7 +404,7 @@ static void scr_conn(void)
 
     title_ = cfg_exists ? T("Verbindung") : T("Willkommen – Verbindung einrichten");
     if (row(IC_HOME, T("Adresse"), cfg.host[0] ? cfg.host : T("z. B. 192.168.1.10:8123"))) {
-        ask(ASK_HOST, T("Adresse von Home Assistant"), cfg.host, 150, TI_URL);
+        ask(ASK_HOST, T("IP-Adresse von Home Assistant"), cfg.host, 150, TI_URL);
         return;
     }
     if (cfg.token[0]) snprintf(b, sizeof(b), T("Gesetzt (%d Zeichen)"), (int)strlen(cfg.token));
@@ -406,14 +426,9 @@ static void scr_conn(void)
         return;
     }
     row_(IC_WIFI, "Status", s, c, 0);
-    if (conn == CONN_OK && !dash.n &&
-        row(IC_PLUS, T("Weiter: für jeden Raum ein Dashboard anlegen"), NULL)) {
-        ha_catalog_request();
-        want_cat = 1;
-        return;
-    }
+    if (first_dash_rows()) return;
     if (!cfg_exists) lang_row();
-    note(T("Token erstellen: in Home Assistant auf Profil, Sicherheit, Langlebige Zugriffstoken."));
+    if (conn != CONN_OK) note(T("Token erstellen: in Home Assistant auf Profil, Sicherheit, Langlebige Zugriffstoken."));
 }
 
 static void scr_web(void)
@@ -457,7 +472,16 @@ static void scr_dashes(void)
         if (row(dash.p[i].icon, dash.p[i].title, b)) { pg = i; enter(M_DASH); return; }
     }
     idx = FIRST_DASH + dash.n;
-    if (dash.n > 1) note(T("Reihenfolge ändern: rechts am Griff ziehen oder Zeile lange drücken."));
+    if (dash.n) note(T("Löschen: Zeile lange drücken.     Reihenfolge ändern: rechts am Griff ziehen."));
+}
+
+static void scr_delete(void)
+{
+    snprintf(title_buf, sizeof(title_buf), T("%s löschen?"), dash.p[pg].title);
+    title_ = title_buf;
+    note(T("Gelöscht wird nur die Ansicht auf der Vita. In Home Assistant ändert sich nichts."));
+    if (row(IC_MINUS, T("Ja, löschen"), NULL)) { dash_remove_page(pg); changed(); back(); return; }
+    if (row(IC_CHEVRON_LEFT, T("Abbrechen"), NULL)) back();
 }
 
 static void scr_areas(void)
@@ -624,7 +648,7 @@ static void clamp_scroll(void)
 void menu_draw(const Model *m)
 {
     static void (*const fn[])(void) = { scr_main, scr_conn, scr_web, scr_dashes, scr_dash,
-        scr_areas, scr_icon, scr_pick_area, scr_pick, scr_tiles, scr_tile };
+        scr_areas, scr_icon, scr_pick_area, scr_pick, scr_tiles, scr_tile, scr_delete };
     char b[600];
     int r;
 
@@ -699,13 +723,23 @@ void menu_pointer(int x, int y, int down)
         if (r >= 0 && r < dash.n && rx >= LX && rx < LX + LW &&
             ((!was && rx > LX + LW - 64) || (was && !drag && mono_now() - since > .45))) {
             grab = r;
+            hold = was;
+            hold_y = y;
             grab_off = y - (LTOP + (r + FIRST_DASH) * ROW_H - (int)scroll);
             armed = -1;
         }
     }
     if (grab >= 0) {
-        if (down) drag_dash(y);
-        else { grab = -1; press = -1; speed = 0; changed(); }
+        if (down && hold && abs(y - hold_y) <= 16) grab_y = y;
+        else if (down) { hold = 0; drag_dash(y); }
+        else {
+            int del = hold ? grab : -1;
+            grab = press = -1;
+            hold = 0;
+            speed = 0;
+            if (del >= 0) { pg = del; enter(M_DELETE); }
+            else changed();
+        }
         drag = 1;
         focus_on = 0;
         was = down;

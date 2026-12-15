@@ -19,6 +19,7 @@ void ui_pointer(int x, int y, int down);  /* jeden Frame, auch beim Loslassen */
 void ui_key(int key);
 void ui_goto_page(int page);
 int  ui_page(void);
+int  ui_screens(void);                          /* Bildschirme insgesamt */
 void ui_say(const char *s, unsigned color);
 
 /* menu.c */

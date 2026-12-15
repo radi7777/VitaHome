@@ -95,3 +95,10 @@ scene.hell|Hell|Wohnzimmer|||unknown
 sensor.tag_share_solar|Daily share solar|||%|74
 sensor.solar_prognose_rest_heute|Solar Prognose Rest heute||energy|kWh|2.1
 sensor.solar_prognose_morgen|Solar Prognose morgen||energy|kWh|9.5
+input_select.tablet|Tablet||||Bereit
+input_select.aktive_szene|Aktive Szene||||Verlassen
+input_select.kaputt|Kaputt||||Bereit
+button.smart_switch_1_refresh|Refresh|Wohnzimmer|||unknown
+button.smart_switch_1_reload|Reload|Wohnzimmer|||unknown
+button.fritz_reconnect|Reconnect|Wohnzimmer|||unknown
+button.kaffee|Kaffee|Wohnzimmer|||unknown

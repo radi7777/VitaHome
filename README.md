@@ -16,7 +16,7 @@ sensors, controlled by touch or buttons.
 ## Features
 - One dashboard per room, change by swiping or with L/R
 - Reads devices and areas from Home Assistant and builds dashboards from them
-- Edit dashboards and tiles on the Vita, reorder dashboards by dragging
+- Edit dashboards and tiles on the Vita, reorder dashboards by dragging, delete them with a long press
 - Gauges with colour ranges for sensors such as solar power and consumption
 - Enter login details on the on-screen keyboard or in a browser on your phone/PC
 - Optional confirmation before switching, per tile
@@ -26,17 +26,19 @@ sensors, controlled by touch or buttons.
 
 ## Requirements
 - PS Vita with HENkaku/Ensō and VitaShell (tested on firmware 3.65)
-- Home Assistant reachable on your Wi-Fi, and a long-lived access token
+- Home Assistant reachable on your Wi-Fi by its IP address (the Vita cannot find
+  names such as `homeassistant.local`), and a long-lived access token
   (Home Assistant → Profile → Security)
 
 ## Install
-Copy `VitaHome.vpk` to the Vita and install it with VitaShell. On first start the
+Download `VitaHome.vpk` from the [latest release](https://github.com/radi7777/VitaHome/releases/latest),
+copy it to the Vita and install it with VitaShell. On first start the
 app guides you through the setup; later everything is behind the gear icon.
 Settings are stored in `ux0:data/VitaHome/` (`config.txt`, `dashboards.txt`).
 
 ## Status
-Early version. So far only tested against the included test server, not yet
-against a real Home Assistant; HTTPS is untested.
+Early version, tested on one PS Vita with a real Home Assistant.
+Home Assistant over `https://` does not work yet; use the local `http` address.
 
 **Security:** the token is stored unencrypted on the memory card, and entering it
 by browser uses plain HTTP. Only use it on your own Wi-Fi.

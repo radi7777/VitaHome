@@ -1,5 +1,6 @@
 # VitaHome - liegt auf der Vita als ux0:data/VitaHome/config.txt
 # Einfacher geht es in der App ueber das Zahnrad.
-host = homeassistant.local:8123
+# host: nur die IP-Adresse, Namen wie homeassistant.local findet die Vita nicht
+host = 192.168.1.10:8123
 token =
 poll = 3
